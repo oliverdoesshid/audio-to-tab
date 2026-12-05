@@ -1,0 +1,11 @@
+node_modules/
+
+# Freebuff workspace metadata
+.freebuff/
+
+# macOS / Xcode build output and user state
+.DS_Store
+xcuserdata/
+DerivedData/
+build/
+*.xcuserstate

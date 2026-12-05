@@ -1,0 +1,588 @@
+// Runnable checks for the non-UI logic in AudioToTab.
+//
+// This host has no Swift toolchain, so these functions mirror the Swift
+// implementations line for line to exercise the *algorithms* (fret assignment,
+// tab geometry, chord scoring, plucked-string tuning, model frame math) with
+// synthetic input. Run with: bun tools/validate.mjs
+//
+// It does not compile or test the Swift code itself. The reference-parity section
+// at the end is different in kind: its expected answers come from Spotify's own
+// basic_pitch 0.4.0 (written to tools/golden/ by tools/golden/run_reference.py),
+// so it can catch a mistake this mirror would otherwise repeat.
+
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { decodeNotes } from './golden/decode-mirror.mjs';
+
+const STANDARD = [
+  { name: 'E', midi: 40 }, { name: 'A', midi: 45 }, { name: 'D', midi: 50 },
+  { name: 'G', midi: 55 }, { name: 'B', midi: 59 }, { name: 'e', midi: 64 },
+];
+
+const failures = [];
+function check(name, condition, detail = '') {
+  if (condition) {
+    console.log(`  PASS  ${name}`);
+  } else {
+    console.log(`  FAIL  ${name}${detail ? ' — ' + detail : ''}`);
+    failures.push(name);
+  }
+}
+
+// ---------------------------------------------------------------- fretboard
+
+function placements(midi, maxFret) {
+  const out = [];
+  STANDARD.forEach((s, i) => {
+    const fret = midi - s.midi;
+    if (fret >= 0 && fret <= maxFret) out.push({ string: i, fret });
+  });
+  return out;
+}
+const isPlayable = (midi, maxFret) => placements(midi, maxFret).length > 0;
+
+// ---------------------------------------------------------------- arranger
+
+function group(notes, tolerance = 0.06, maxChordNotes = 6) {
+  const sorted = [...notes].sort((a, b) => (a.start === b.start ? a.midi - b.midi : a.start - b.start));
+  const groups = [];
+  for (const note of sorted) {
+    const last = groups[groups.length - 1];
+    if (last && note.start - last.start <= tolerance) {
+      last.notes.push(note);
+      last.end = Math.max(last.end, note.end);
+    } else {
+      groups.push({ start: note.start, end: note.end, notes: [note] });
+    }
+  }
+  return groups.map((g) => {
+    let ns = g.notes;
+    if (ns.length > maxChordNotes) {
+      ns = [...ns].sort((a, b) => b.velocity - a.velocity).slice(0, maxChordNotes);
+    }
+    const seen = new Set();
+    ns = [...ns].sort((a, b) => a.midi - b.midi).filter((n) => {
+      if (seen.has(n.midi)) return false;
+      seen.add(n.midi);
+      return true;
+    });
+    return { ...g, notes: ns };
+  });
+}
+
+function makeOption(positions, maxFret) {
+  const frets = positions.map((p) => p.fret);
+  const mean = frets.reduce((a, b) => a + b, 0) / Math.max(1, frets.length);
+  const low = Math.min(...frets);
+  const high = Math.max(...frets);
+  const open = frets.filter((f) => f === 0).length;
+  let cost = 0.55 * mean - 0.9 * open + 2.5 * Math.max(0, high - low - 2);
+  if (mean > 12) cost += 1.5;
+  if (high > maxFret) cost += 10;
+  return { positions, mean, strings: new Set(positions.map((p) => p.string)), cost };
+}
+
+function placementsFor(group_, maxFret, maxSpan, limit = 96) {
+  const results = [];
+  const current = [];
+  function search(i, minString, low, high) {
+    if (results.length >= limit) return;
+    if (i === group_.notes.length) {
+      // Copy: `current` keeps being mutated by the search.
+      results.push(makeOption([...current], maxFret));
+      return;
+    }
+    for (const c of placements(group_.notes[i].midi, maxFret)) {
+      if (c.string < minString) continue;
+      const nl = current.length === 0 ? c.fret : Math.min(low, c.fret);
+      const nh = current.length === 0 ? c.fret : Math.max(high, c.fret);
+      if (current.length > 0 && nh - nl > maxSpan) continue;
+      current.push(c);
+      search(i + 1, c.string + 1, nl, nh);
+      current.pop();
+    }
+  }
+  search(0, 0, 0, 0);
+  return results;
+}
+
+function optionsFor(group_, maxFret, preferredSpan = 4, limit = 96) {
+  for (const span of [preferredSpan, preferredSpan + 3, maxFret]) {
+    const found = placementsFor(group_, maxFret, span, limit);
+    if (found.length > 0) return found;
+  }
+  return [];
+}
+
+function arrange(notes, maxFret = 17) {
+  const playable = notes.filter((n) => isPlayable(n.midi, maxFret));
+  if (playable.length === 0) return [];
+  const groups = group(playable);
+  const options = groups.map((g) => optionsFor(g, maxFret));
+  const sequence = [];
+  groups.forEach((g, i) => {
+    if (options[i].length > 0) sequence.push({ group: g, options: options[i] });
+  });
+  if (sequence.length === 0) return [];
+
+  let costs = sequence[0].options.map((o) => o.cost);
+  const back = [sequence[0].options.map(() => -1)];
+  for (let i = 1; i < sequence.length; i++) {
+    const prevGroup = sequence[i - 1].group;
+    const prevOptions = sequence[i - 1].options;
+    const cur = sequence[i].options;
+    const overlap = sequence[i].group.start < prevGroup.end - 0.03;
+    const next = cur.map(() => Number.POSITIVE_INFINITY);
+    const pointers = cur.map(() => -1);
+    for (let c = 0; c < cur.length; c++) {
+      for (let p = 0; p < prevOptions.length; p++) {
+        const shift = Math.abs(cur[c].mean - prevOptions[p].mean);
+        let cost = 0.8 * shift;
+        if (shift > 4) cost += 3;
+        const disjoint = [...cur[c].strings].every((s) => !prevOptions[p].strings.has(s));
+        if (disjoint) cost += 1.2;
+        if (overlap && !disjoint) cost += 4;
+        const candidate = costs[p] + cost;
+        if (candidate < next[c]) {
+          next[c] = candidate;
+          pointers[c] = p;
+        }
+      }
+    }
+    costs = next;
+    back.push(pointers);
+  }
+
+  let cursor = costs.indexOf(Math.min(...costs));
+  const path = new Array(sequence.length).fill(0);
+  path[sequence.length - 1] = cursor;
+  for (let i = sequence.length - 1; i > 0; i--) {
+    cursor = Math.max(0, back[i][cursor]);
+    path[i - 1] = cursor;
+  }
+
+  const arranged = [];
+  let id = 0;
+  sequence.forEach((entry, i) => {
+    const option = entry.options[path[i]];
+    option.positions.forEach((position, index) => {
+      if (index >= entry.group.notes.length) return;
+      const note = entry.group.notes[index];
+      arranged.push({
+        id: id++, start: note.start, end: note.end, midi: note.midi,
+        string: position.string, fret: position.fret, velocity: note.velocity,
+      });
+    });
+  });
+  return arranged;
+}
+
+// ---------------------------------------------------------------- renderer
+
+const BARS_PER_SYSTEM = 2;
+const COLUMNS_PER_BAR = 16;
+// Matches the arranger's chord tolerance, so a strummed chord counts once, and
+// doubles as the narrowest column since nothing closer can be separated.
+const ONSET_MERGE_TOLERANCE = 0.06;
+const MIN_COLUMN_DURATION = ONSET_MERGE_TOLERANCE;
+const MAX_COLUMN_DURATION = 0.5;
+const DEFAULT_COLUMN_DURATION = 0.125;
+
+// Median gap between distinct onsets, clamped — the notes of a chord count once.
+function columnDuration(notes) {
+  const distinct = [];
+  for (const onset of notes.map((n) => n.start).sort((a, b) => a - b)) {
+    const last = distinct[distinct.length - 1];
+    if (last !== undefined && onset - last <= ONSET_MERGE_TOLERANCE) continue;
+    distinct.push(onset);
+  }
+  if (distinct.length < 2) return DEFAULT_COLUMN_DURATION;
+
+  const gaps = [];
+  for (let i = 1; i < distinct.length; i++) gaps.push(distinct[i] - distinct[i - 1]);
+  gaps.sort((a, b) => a - b);
+  const middle = Math.floor(gaps.length / 2);
+  const median = gaps.length % 2 === 1
+    ? gaps[middle]
+    : (gaps[middle - 1] + gaps[middle]) / 2;
+  return Math.min(MAX_COLUMN_DURATION, Math.max(MIN_COLUMN_DURATION, median));
+}
+
+function renderTab(notes, chords, maxFret, barCount, columnDuration = DEFAULT_COLUMN_DURATION) {
+  const bars = Math.max(1, barCount);
+  const totalColumns = bars * COLUMNS_PER_BAR;
+  const secondsPerColumn = columnDuration;
+  const secondsPerBar = columnDuration * COLUMNS_PER_BAR;
+  const grid = Array.from({ length: 6 }, () => new Array(totalColumns).fill('-'));
+
+  const isFree = (row, at, width) => {
+    if (at < 0 || width <= 0 || at + width > row.length) return false;
+    for (let k = 0; k < width; k++) if (row[at + k] !== '-') return false;
+    return true;
+  };
+
+  for (const note of [...notes].sort((a, b) => (a.start === b.start ? a.string - b.string : a.start - b.start))) {
+    const row = 5 - note.string;
+    if (row < 0 || row > 5) continue;
+    const digits = String(note.fret).split('');
+    if (digits.length > totalColumns) continue;
+    let column = Math.round(note.start / Math.max(0.0001, secondsPerColumn));
+    column = Math.min(Math.max(column, 0), totalColumns - digits.length);
+    let at = column;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      if (isFree(grid[row], at, digits.length)) break;
+      if (at + digits.length >= totalColumns) break;
+      at++;
+    }
+    if (at + digits.length > totalColumns || !isFree(grid[row], at, digits.length)) continue;
+    digits.forEach((d, k) => { grid[row][at + k] = d; });
+  }
+
+  const labels = STANDARD.map((s) => s.name).reverse();
+  const labelWidth = Math.max(...labels.map((l) => l.length));
+  const systemCount = Math.max(1, Math.ceil(bars / BARS_PER_SYSTEM));
+  const systems = [];
+
+  for (let systemIndex = 0; systemIndex < systemCount; systemIndex++) {
+    const firstBar = systemIndex * BARS_PER_SYSTEM;
+    const lastBar = Math.min(bars, firstBar + BARS_PER_SYSTEM);
+    if (lastBar <= firstBar) break;
+    const lines = [];
+    for (let row = 0; row < 6; row++) {
+      let line = labels[row].padEnd(labelWidth) + '|';
+      for (let bar = firstBar; bar < lastBar; bar++) {
+        for (let col = bar * COLUMNS_PER_BAR; col < (bar + 1) * COLUMNS_PER_BAR; col++) {
+          line += grid[row][col];
+        }
+        line += '|';
+      }
+      lines.push(line);
+    }
+    let chordLine = ' '.repeat(labelWidth) + '|';
+    for (let bar = firstBar; bar < lastBar; bar++) {
+      const label = chords[bar] ?? '';
+      chordLine += (label.length >= COLUMNS_PER_BAR ? label.slice(0, COLUMNS_PER_BAR) : label.padEnd(COLUMNS_PER_BAR)) + '|';
+    }
+    systems.push({ lines, chordLine, startTime: firstBar * secondsPerBar, endTime: lastBar * secondsPerBar });
+  }
+  return systems;
+}
+
+// ---------------------------------------------------------------- chords
+
+const ROOTS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const TEMPLATES = [
+  { suffix: '', intervals: [0, 4, 7] },
+  { suffix: 'm', intervals: [0, 3, 7] },
+  { suffix: '7', intervals: [0, 4, 7, 10] },
+  { suffix: 'm7', intervals: [0, 3, 7, 10] },
+  { suffix: 'maj7', intervals: [0, 4, 7, 11] },
+];
+
+function chordLabel(notes) {
+  const histogram = new Array(12).fill(0);
+  let bass = null;
+  let bassMidi = Infinity;
+  for (const note of notes) {
+    const overlap = note.end - note.start;
+    if (overlap <= 0) continue;
+    histogram[((note.midi % 12) + 12) % 12] += overlap * (0.4 + note.velocity);
+    if (note.midi < bassMidi) {
+      bassMidi = note.midi;
+      bass = ((note.midi % 12) + 12) % 12;
+    }
+  }
+  const total = histogram.reduce((a, b) => a + b, 0);
+  if (total <= 0.05) return '';
+  let best = '';
+  let bestScore = 0;
+  for (let root = 0; root < 12; root++) {
+    for (const template of TEMPLATES) {
+      let inside = 0;
+      for (const interval of template.intervals) inside += histogram[(root + interval) % 12];
+      // Reward explaining the notes played, punish the ones left over.
+      let score = inside / total - 0.7 * (1 - inside / total);
+      if (bass === root) score += 0.1;
+      if (score > bestScore) {
+        bestScore = score;
+        best = ROOTS[root] + template.suffix;
+      }
+    }
+  }
+  return bestScore >= 0.45 ? best : '';
+}
+
+// ---------------------------------------------------------------- synth
+
+function renderPlucked(midi, seconds = 1.2, sr = 44100) {
+  const freq = 440 * Math.pow(2, (midi - 69) / 12);
+  // The two-point average in the feedback path delays by half a sample;
+  // the rest of the period is an allpass fractional delay.
+  const target = Math.max(3, sr / freq - 0.5);
+  const whole = Math.max(4, Math.floor(target));
+  const fraction = Math.max(0, Math.min(0.999, target - whole));
+  const coefficient = (1 - fraction) / (1 + fraction);
+
+  const buffer = new Float32Array(whole + 2);
+  let state = 12345;
+  for (let i = 0; i < whole; i++) {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    buffer[i] = (state | 0) / 2147483647;
+  }
+
+  const out = new Float32Array(Math.floor(seconds * sr));
+  let write = 0;
+  let previous = 0;
+  let allpassInput = 0;
+  let allpassOutput = 0;
+  for (let n = 0; n < out.length; n++) {
+    const raw = buffer[write];
+    const allpassed = coefficient * (raw - allpassOutput) + allpassInput;
+    allpassInput = raw;
+    allpassOutput = allpassed;
+    const filtered = (allpassed + previous) * 0.5 * 0.9965;
+    previous = allpassed;
+    buffer[write] = filtered;
+    write = (write + 1) % whole;
+    out[n] = allpassed;
+  }
+  return { out, sr };
+}
+
+/// Measures the fundamental by scanning candidate frequencies with a windowed
+/// DFT — precise enough to judge tuning to a few cents.
+function measureFrequency(samples, sr, center) {
+  const window = 8192;
+  const start = Math.floor(samples.length * 0.25);
+  const weights = new Float64Array(window);
+  for (let n = 0; n < window; n++) {
+    weights[n] = 0.5 - 0.5 * Math.cos((2 * Math.PI * n) / (window - 1));
+  }
+  let best = center;
+  let bestMagnitude = -1;
+  for (let f = center * 0.95; f <= center * 1.05; f += 0.05) {
+    let real = 0;
+    let imaginary = 0;
+    for (let n = 0; n < window; n++) {
+      const value = samples[start + n] * weights[n];
+      const phase = (2 * Math.PI * f * n) / sr;
+      real += value * Math.cos(phase);
+      imaginary -= value * Math.sin(phase);
+    }
+    const magnitude = Math.hypot(real, imaginary);
+    if (magnitude > bestMagnitude) {
+      bestMagnitude = magnitude;
+      best = f;
+    }
+  }
+  return best;
+}
+
+// ---------------------------------------------------------------- model math
+
+const SR = 22050;
+const FFT_HOP = 256;
+const AUDIO_N_SAMPLES = 43844;
+const FRAMES_PER_WINDOW = 172;
+const OVERLAP = 30;
+const KEPT = FRAMES_PER_WINDOW - OVERLAP;
+const HOP = AUDIO_N_SAMPLES - OVERLAP * FFT_HOP;
+const PAD_FRONT = (OVERLAP * FFT_HOP) / 2;
+const WINDOW_OFFSET = (FFT_HOP / SR) * (FRAMES_PER_WINDOW - AUDIO_N_SAMPLES / FFT_HOP) + 0.0018;
+const ANNOTATIONS_FPS = 86;                        // basic_pitch's declared frame rate
+
+function modelFrameCount(sampleCount) {
+  const windows = Math.ceil((sampleCount + PAD_FRONT) / HOP);
+  // The reference trims to its declared frame rate, which is a little slower than
+  // the 142 frames each 36164-sample hop actually yields.
+  return Math.min(windows * KEPT, Math.floor((sampleCount * ANNOTATIONS_FPS) / SR));
+}
+function frameTime(frame) {
+  const original = (frame * FFT_HOP) / SR;
+  const windowNumber = Math.floor(frame / FRAMES_PER_WINDOW);
+  return original - WINDOW_OFFSET * windowNumber;
+}
+
+// ---------------------------------------------------------------- tests
+
+console.log('\nGeometry constants');
+check('window hop is 36164 samples', HOP === 36164, String(HOP));
+check('142 kept frames per window', KEPT === 142, String(KEPT));
+
+for (const seconds of [1, 5, 30, 180]) {
+  const samples = Math.round(seconds * SR);
+  const frames = modelFrameCount(samples);
+  const lastTime = frameTime(frames - 1);
+  check(
+    `${seconds}s keeps the reference frame count`,
+    frames === Math.floor((samples * ANNOTATIONS_FPS) / SR),
+    `${frames} frames`,
+  );
+  check(`${seconds}s ends inside the audio`, lastTime > 0 && lastTime < seconds,
+    `last frame at ${lastTime.toFixed(3)}s`);
+}
+// Anchored to the real model run recorded in tools/golden/riff.reference.json.
+check('the golden riff yields 395 frames, as basic-pitch does', modelFrameCount(101429) === 395,
+  String(modelFrameCount(101429)));
+const fiveMinutes = modelFrameCount(300 * SR);
+const naiveFrames = Math.floor(((300 * SR) / HOP) * KEPT);
+check('a five-minute song trims ~2s the naive kept-frame rate would keep',
+  naiveFrames - fiveMinutes >= 170 && naiveFrames - fiveMinutes <= 180,
+  `${naiveFrames - fiveMinutes} frames (${((naiveFrames - fiveMinutes) / 86).toFixed(2)}s)`);
+check('frame time is monotonic', frameTime(200) > frameTime(199));
+
+console.log('\nFret assignment');
+const scale = [];
+const cMajor = [60, 62, 64, 65, 67, 69, 71, 72];
+cMajor.forEach((midi, i) => {
+  scale.push({ start: i * 0.125, end: i * 0.125 + 0.2, midi, velocity: 0.8 });
+});
+const scaleTab = arrange(scale);
+check('every scale note survives arranging', scaleTab.length === scale.length, `${scaleTab.length}/${scale.length}`);
+check('string + fret reproduces the pitch',
+  scaleTab.every((n) => STANDARD[n.string].midi + n.fret === n.midi));
+check('frets stay in range', scaleTab.every((n) => n.fret >= 0 && n.fret <= 17));
+check('hand stays in one neighbourhood',
+  Math.max(...scaleTab.map((n) => n.fret)) - Math.min(...scaleTab.map((n) => n.fret)) <= 8,
+  `span ${Math.min(...scaleTab.map((n) => n.fret))}..${Math.max(...scaleTab.map((n) => n.fret))}`);
+
+const triad = [
+  { start: 0, end: 0.5, midi: 48, velocity: 0.9 },
+  { start: 0.01, end: 0.5, midi: 52, velocity: 0.9 },
+  { start: 0.02, end: 0.5, midi: 55, velocity: 0.9 },
+];
+const triadTab = arrange(triad);
+check('triad keeps all three notes', triadTab.length === 3, String(triadTab.length));
+check('triad uses three different strings', new Set(triadTab.map((n) => n.string)).size === 3);
+check('triad chord span is playable',
+  Math.max(...triadTab.map((n) => n.fret)) - Math.min(...triadTab.map((n) => n.fret)) <= 4);
+
+const outOfRange = [{ start: 0, end: 0.3, midi: 30, velocity: 1 }];
+check('notes below the neck are dropped', arrange(outOfRange).length === 0);
+
+const crowded = [40, 47, 52, 56, 59, 64, 67, 71].map((midi, i) => ({
+  start: 0, end: 0.4, midi, velocity: 0.7, id: i,
+}));
+const crowdedTab = arrange(crowded);
+check('dense onsets cap at six notes', crowdedTab.length <= 6, String(crowdedTab.length));
+check('dense onsets never double up a string', new Set(crowdedTab.map((n) => n.string)).size === crowdedTab.length);
+
+console.log('\nColumn spacing');
+const at = (start, midi = 64) => ({ start, end: start + 0.2, midi, velocity: 0.8 });
+check('a fast run narrows the column', Math.abs(columnDuration([0, 0.1, 0.2, 0.3].map((t) => at(t))) - 0.1) < 1e-9,
+  String(columnDuration([0, 0.1, 0.2, 0.3].map((t) => at(t)))));
+check('a slow ballad widens it', Math.abs(columnDuration([0, 0.4, 0.8].map((t) => at(t))) - 0.4) < 1e-9,
+  String(columnDuration([0, 0.4, 0.8].map((t) => at(t)))));
+check('a fast run sits just above the floor',
+  Math.abs(columnDuration([0, 0.07, 0.14].map((t) => at(t))) - 0.07) < 1e-9,
+  String(columnDuration([0, 0.07, 0.14].map((t) => at(t)))));
+check('the floor is the merge tolerance', MIN_COLUMN_DURATION === ONSET_MERGE_TOLERANCE);
+check('slow playing is clamped', columnDuration([0, 3, 6].map((t) => at(t))) === MAX_COLUMN_DURATION);
+check('a chord counts as one onset',
+  Math.abs(columnDuration([at(0), at(0.01), at(0.02), at(0.5)]) - 0.5) < 1e-9,
+  String(columnDuration([at(0), at(0.01), at(0.02), at(0.5)])));
+check('one onset falls back to the default', columnDuration([at(1)]) === DEFAULT_COLUMN_DURATION);
+check('a spread chord counts as one onset',
+  Math.abs(columnDuration([at(0), at(0.03), at(0.05), at(0.4)]) - 0.4) < 1e-9,
+  String(columnDuration([at(0), at(0.03), at(0.05), at(0.4)])));
+check('the median ignores one long pause',
+  Math.abs(columnDuration([0, 0.2, 0.4, 0.6, 2.0].map((t) => at(t))) - 0.2) < 1e-9,
+  String(columnDuration([0, 0.2, 0.4, 0.6, 2.0].map((t) => at(t)))));
+
+const singleNote = (start) => [{ id: 0, start, end: start + 0.2, midi: 64, string: 5, fret: 3, velocity: 1 }];
+const narrow = renderTab(singleNote(0.5), [''], 17, 1, 0.125)[0].lines[0];
+const wide = renderTab(singleNote(0.5), [''], 17, 1, 0.25)[0].lines[0];
+check('a wider column places the same note earlier in the bar',
+  narrow.indexOf('3') === 6 && wide.indexOf('3') === 4,
+  `column ${narrow.indexOf('3')} vs ${wide.indexOf('3')}`);
+
+console.log('\nTab rendering');
+const chords = ['C', 'Am'];
+const systems = renderTab(scaleTab, chords, 17, 2);
+check('renders one system for two bars', systems.length === 1, String(systems.length));
+check('six string lines per system', systems[0].lines.length === 6);
+check('lines are all the same width',
+  new Set(systems[0].lines.map((l) => l.length)).size === 1,
+  systems[0].lines.map((l) => l.length).join(','));
+check('two bar separators plus the label separator',
+  (systems[0].lines[0].match(/\|/g) || []).length === 3,
+  systems[0].lines[0]);
+check('top line is the high e string', systems[0].lines[0].startsWith('e|'), systems[0].lines[0]);
+check('chord row lines up with the tab', systems[0].chordLine.length === systems[0].lines[0].length);
+
+console.log('\n' + systems[0].chordLine);
+console.log(systems[0].lines.join('\n'));
+
+const twoDigit = [{ id: 0, start: 0, end: 0.5, midi: 64, string: 5, fret: 12, velocity: 1 }];
+const twoDigitSystems = renderTab(twoDigit, [''], 17, 1);
+check('two-digit frets occupy two columns', twoDigitSystems[0].lines[0].includes('12'), twoDigitSystems[0].lines[0]);
+
+console.log('\nChord naming');
+const note = (midi, start = 0, end = 1, velocity = 0.8) => ({ midi, start, end, velocity });
+check('C E G is C', chordLabel([note(48), note(52), note(55)]) === 'C', chordLabel([note(48), note(52), note(55)]));
+check('A C# E is A', chordLabel([note(57), note(61), note(64)]) === 'A', chordLabel([note(57), note(61), note(64)]));
+check('C Eb G Bb is Cm7', chordLabel([note(48), note(51), note(55), note(58)]) === 'Cm7', chordLabel([note(48), note(51), note(55), note(58)]));
+check('G B D F is G7', chordLabel([note(43), note(47), note(50), note(53)]) === 'G7', chordLabel([note(43), note(47), note(50), note(53)]));
+check('empty bar has no label', chordLabel([]) === '');
+
+console.log('\nReference parity (basic-pitch 0.4.0)');
+{
+  const GOLDEN = join(dirname(fileURLToPath(import.meta.url)), 'golden');
+  const reference = JSON.parse(readFileSync(join(GOLDEN, 'riff.reference.json'), 'utf8'));
+  const raw = readFileSync(join(GOLDEN, 'riff.activations.bin'));
+  const floats = new Float32Array(
+    raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength),
+  );
+  const size = reference.frameCount * reference.bins;
+  const decoded = decodeNotes(
+    floats.subarray(0, size),
+    floats.subarray(size, size * 2),
+    reference.frameCount,
+  );
+
+  check(
+    "the riff keeps basic-pitch's frame count",
+    modelFrameCount(reference.audioSamples) === reference.frameCount,
+    `port ${modelFrameCount(reference.audioSamples)} vs reference ${reference.frameCount}`,
+  );
+
+  // Match on pitch, then nearest start within a twentieth of a second.
+  const unmatchedReference = [];
+  const remaining = [...decoded];
+  for (const note of [...reference.noteEvents].sort((a, b) => a.start - b.start)) {
+    let index = -1;
+    let best = Infinity;
+    remaining.forEach((candidate, i) => {
+      if (candidate.midi !== note.midi) return;
+      const distance = Math.abs(candidate.start - note.start);
+      if (distance < best) {
+        best = distance;
+        index = i;
+      }
+    });
+    if (index >= 0 && best <= 0.02) remaining.splice(index, 1);
+    else unmatchedReference.push(`midi ${note.midi} at ${note.start.toFixed(3)}s`);
+  }
+
+  check('the decoder finds every note basic-pitch finds',
+    unmatchedReference.length === 0, unmatchedReference.join(', '));
+  check('the decoder invents no notes basic-pitch misses',
+    remaining.length === 0,
+    remaining.map((n) => `midi ${n.midi} at ${n.start.toFixed(3)}s`).join(', '));
+  console.log(`  (${decoded.length} notes decoded from activations basic-pitch recorded)`);
+}
+
+console.log('\nPlucked-string tuning');
+for (const midi of [40, 52, 57, 64, 69, 76, 83, 88]) {
+  const { out, sr } = renderPlucked(midi);
+  const target = 440 * Math.pow(2, (midi - 69) / 12);
+  const measured = measureFrequency(out, sr, target);
+  const cents = 1200 * Math.log2(measured / target);
+  check(`midi ${midi} within 5 cents`, Math.abs(cents) < 5, `${cents.toFixed(2)} cents (${measured.toFixed(2)} Hz)`);
+}
+
+console.log('\n' + (failures.length === 0
+  ? `All checks passed.`
+  : `${failures.length} check(s) failed:\n  - ${failures.join('\n  - ')}`));
+process.exit(failures.length === 0 ? 0 : 1);

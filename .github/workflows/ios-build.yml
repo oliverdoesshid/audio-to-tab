@@ -1,0 +1,98 @@
+name: iOS build
+
+# Puts the Swift through a real compiler without a Mac in the loop. Two jobs run in
+# parallel and answer different questions:
+#
+#   checked-in  — does the hand-written project.pbxproj build as committed?
+#   xcodegen    — does project.yml regenerate into something that builds?
+#
+# Both build the app target, which pulls in the share extension through its target
+# dependency, for the iOS Simulator SDK with the app's 17.0 deployment floor.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Compile against whatever SDK the runner has, but keep the 17.0 floor so anything
+  # newer than iOS 17 fails as an availability error instead of passing silently.
+  DEPLOYMENT_TARGET: "17.0"
+  # No shared schemes are checked in, and xcodegen does not create them, so these
+  # builds go through -target rather than -scheme. Simulator builds need no signing;
+  # disabling it keeps the App Group entitlement out of provisioning.
+  BUILD_FLAGS: >-
+    -sdk iphonesimulator -configuration Debug
+    CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+
+jobs:
+  checked-in:
+    name: Checked-in project
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          xcode-select -p
+          xcrun simctl list runtimes | sed -n '1,15p'
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project AudioToTab.xcodeproj -target AudioToTab \
+            $BUILD_FLAGS \
+            IPHONEOS_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET" \
+            build 2>&1 | tee build.log
+
+      - name: Keep the log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: checked-in-build-log
+          path: build.log
+
+  xcodegen:
+    name: xcodegen project
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          xcode-select -p
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Generate from project.yml
+        run: xcodegen generate --spec project.yml
+
+      - name: What was generated
+        run: xcodebuild -list -project AudioToTab.xcodeproj
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project AudioToTab.xcodeproj -target AudioToTab \
+            $BUILD_FLAGS \
+            IPHONEOS_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET" \
+            build 2>&1 | tee build.log
+
+      - name: Keep the log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodegen-build-log
+          path: build.log

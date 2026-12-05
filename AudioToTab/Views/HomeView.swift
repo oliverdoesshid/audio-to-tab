@@ -1,0 +1,260 @@
+import Foundation
+import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
+
+struct HomeView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var isImporting = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                header
+                recordCard
+                importCard
+                if model.isWorking {
+                    workingCard
+                } else if case .failed(let message) = model.phase {
+                    errorCard(message)
+                }
+                footer
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 28)
+        }
+        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+        // Coming back from Settings after granting the microphone should not leave
+        // "access is off" on the card.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { model.recorder.clearMessage() }
+        }
+        .fileImporter(
+            isPresented: $isImporting,
+            allowedContentTypes: [.audio],
+            allowsMultipleSelection: false
+        ) { result in
+            switch result {
+            case .success(let urls):
+                guard let url = urls.first else { return }
+                model.importPickedFile(url)
+            case .failure(let error):
+                model.reportError(error.localizedDescription)
+            }
+        }
+    }
+
+    // MARK: - Sections
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Image(systemName: "waveform")
+                .font(.title)
+                .foregroundStyle(.tint)
+
+            Text("Audio to Tab")
+                .font(.system(.largeTitle, design: .rounded, weight: .bold))
+
+            Text("Play something into the microphone, import a recording, or share one in — and get guitar tab back.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var recordCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("RECORD")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .kerning(0.8)
+
+            if model.recorder.isRecording {
+                recordingControls
+            } else {
+                recordingIdle
+            }
+        }
+        .padding(16)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    private var recordingIdle: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("A solo instrument, close to the phone")
+                .font(.headline)
+
+            Text("This is what the note model transcribes best. Keep it under eight minutes.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let notice = recorderNotice {
+                Text(notice)
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            HStack(spacing: 8) {
+                Button {
+                    model.startRecording()
+                } label: {
+                    Label("Record", systemImage: "mic.fill")
+                        .fontWeight(.semibold)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .disabled(model.isWorking)
+
+                if model.recorder.state == .denied {
+                    Button("Settings") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            openURL(url)
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                }
+            }
+        }
+    }
+
+    /// Whatever the recorder wants to say about the last attempt, if anything.
+    private var recorderNotice: String? {
+        switch model.recorder.state {
+        case .denied:
+            return "Microphone access is off for this app."
+        case .failed(let message):
+            return message
+        case .idle, .recording:
+            return nil
+        }
+    }
+
+    private var recordingControls: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Circle()
+                    .fill(.red)
+                    .frame(width: 10, height: 10)
+                Text(TimeText.clock(model.recorder.elapsed))
+                    .font(.title3.monospacedDigit().weight(.semibold))
+                Spacer(minLength: 0)
+                Text("Recording")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            ProgressView(value: model.recorder.level)
+                .progressViewStyle(.linear)
+                .tint(.red)
+
+            HStack(spacing: 8) {
+                Button {
+                    model.finishRecording()
+                } label: {
+                    Label("Stop and transcribe", systemImage: "stop.fill")
+                        .fontWeight(.semibold)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+
+                Button("Cancel") { model.cancelRecording() }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+            }
+        }
+    }
+
+    private var importCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("OR IMPORT AUDIO")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .kerning(0.8)
+
+            Button {
+                isImporting = true
+            } label: {
+                Label("Choose audio file", systemImage: "folder.badge.plus")
+                    .fontWeight(.semibold)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.large)
+
+            Button {
+                model.trySample()
+            } label: {
+                Label("Try the sample", systemImage: "waveform")
+                    .fontWeight(.semibold)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.large)
+
+            Text("MP3, M4A, WAV, AIFF or FLAC · up to 8 minutes")
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+        }
+        .padding(16)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+        .disabled(model.isWorking || model.recorder.isRecording)
+    }
+
+    private var workingCard: some View {
+        HStack(spacing: 12) {
+            ProgressView()
+            Text(model.workingLabel ?? "Working…")
+                .font(.subheadline.weight(.semibold))
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func errorCard(_ message: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(message)
+                    .font(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Dismiss") { model.dismissError() }
+                    .font(.caption.weight(.semibold))
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+        .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label {
+                Text(model.hasModel
+                     ? "Transcription runs entirely on this iPhone, and the app makes no network requests."
+                     : "Model missing: add Resources/nmp.mlpackage to the app target.")
+            } icon: {
+                Image(systemName: model.hasModel ? "lock" : "exclamationmark.triangle")
+            }
+            .font(.caption)
+            .foregroundStyle(model.hasModel ? Color.secondary : Color.orange)
+
+            Text("Only transcribe music you have the rights to use.")
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}

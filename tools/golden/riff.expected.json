@@ -1,0 +1,41 @@
+{
+  "sampleRate": 22050,
+  "duration": 4.6,
+  "notes": [
+    {
+      "start": 0.0,
+      "midi": 40,
+      "length": 0.55
+    },
+    {
+      "start": 0.6,
+      "midi": 45,
+      "length": 0.55
+    },
+    {
+      "start": 1.2,
+      "midi": 50,
+      "length": 0.55
+    },
+    {
+      "start": 1.8,
+      "midi": 55,
+      "length": 0.55
+    },
+    {
+      "start": 2.4,
+      "midi": 59,
+      "length": 0.9
+    },
+    {
+      "start": 2.4,
+      "midi": 64,
+      "length": 0.9
+    },
+    {
+      "start": 3.4,
+      "midi": 45,
+      "length": 1.0
+    }
+  ]
+}
