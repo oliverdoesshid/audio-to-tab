@@ -6,12 +6,14 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>com.example.AudioToTab</string>
+			<string>com.oliverdoesshid.audiototab</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>audiototab</string>
 			</array>
 		</dict>
 	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 </dict>
 </plist>

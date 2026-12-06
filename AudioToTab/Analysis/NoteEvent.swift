@@ -1,7 +1,7 @@
 import Foundation
 
 /// A single transcribed note, in seconds from the start of the audio.
-struct NoteEvent: Hashable, Identifiable, Sendable {
+struct NoteEvent: Codable, Hashable, Identifiable, Sendable {
     /// Stable index, assigned when the transcription is finished.
     let id: Int
     var start: Double
@@ -30,12 +30,12 @@ struct MonoAudio: Sendable {
 }
 
 /// Which engine produced a transcription, for display in the UI.
-struct TranscriptionEngineInfo: Sendable {
+struct TranscriptionEngineInfo: Codable, Sendable {
     var name: String
     var detail: String
 }
 
-struct TranscriptionResult: Sendable {
+struct TranscriptionResult: Codable, Sendable {
     var notes: [NoteEvent]
     var duration: Double
     var engine: TranscriptionEngineInfo

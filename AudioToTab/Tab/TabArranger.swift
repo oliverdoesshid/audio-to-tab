@@ -6,20 +6,71 @@ private let maximumChordNotes = 6      // more than a hand can hold
 private let preferredSpan = 4          // widest fret stretch inside one chord
 private let optionLimit = 96           // candidate voicings kept per onset
 
+/// Why a source note did not make it into the arrangement.
+struct ArrangementDrop: Identifiable, Hashable, Sendable {
+    enum Reason: String, CaseIterable, Hashable, Sendable {
+        /// The note is below the capo, so no finger can reach it.
+        case belowCapo
+        /// The note is below the lowest standard open string.
+        case belowNeck
+        /// The note is above the highest allowed fret.
+        case aboveNeck
+        /// The onset group has no legal grip on the neck.
+        case noVoicing
+        /// The onset had more simultaneous notes than a hand can hold.
+        case chordLimit
+        /// Another note at this onset had the same pitch.
+        case duplicatePitch
+        /// The note is playable, but the melody selector chose another note at
+        /// this onset.
+        case melodyFilter
+    }
+
+    let id: Int
+    let start: Double
+    let end: Double
+    /// Original transcribed pitch, before the upward transpose.
+    let midi: Int
+    let reason: Reason
+}
+
+/// Arranged notes plus an auditable account of every source note that was not
+/// placed. `notes.count + dropped.count` equals `sourceNoteCount` for a
+/// well-formed input with unique note ids.
+struct ArrangementResult: Sendable {
+    let notes: [ArrangedNote]
+    let dropped: [ArrangementDrop]
+    let sourceNoteCount: Int
+
+    var keptCount: Int { notes.count }
+    var droppedCount: Int { dropped.count }
+}
+
 /// Turns transcribed pitches into a playable tab.
 ///
 /// Each onset group becomes a set of candidate (string, fret) placements; a
 /// Viterbi pass then picks the path through those candidates that keeps the hand
 /// near one position, avoids string jumps and open-string reaches.
+///
+/// `transpose` raises the sounding pitch before placement. `fretboard.capo`
+/// then raises every sounding open string, and the returned frets are measured
+/// from that capo. A note that cannot be reached is never silently discarded;
+/// it becomes an `ArrangementDrop` with a specific reason.
 struct TabArranger {
     let fretboard: Fretboard
+    let transpose: Int
     /// Default chord window, shared with the renderer. Melody mode passes a
     /// tighter tolerance so a fast line is not re-grouped into chords after the
     /// extractor has picked it.
     let onsetTolerance: Double
 
-    init(fretboard: Fretboard, onsetTolerance: Double = TabRenderer.onsetMergeTolerance) {
+    init(
+        fretboard: Fretboard,
+        transpose: Int = 0,
+        onsetTolerance: Double = TabRenderer.onsetMergeTolerance
+    ) {
         self.fretboard = fretboard
+        self.transpose = max(0, transpose)
         self.onsetTolerance = onsetTolerance
     }
 
@@ -43,19 +94,62 @@ struct TabArranger {
         var options: [Option]
     }
 
+    /// Convenience for callers that only need the playable notes.
     func arrange(_ notes: [NoteEvent]) -> [ArrangedNote] {
-        let playable = notes.filter { fretboard.isPlayable($0.midi) }
-        guard !playable.isEmpty else { return [] }
+        arrangement(notes).notes
+    }
 
-        // Groups with no legal placement are dropped so the path stays continuous.
-        let candidatesByChord = group(playable).compactMap { chord -> Candidate? in
-            let options = candidates(for: chord)
-            return options.isEmpty ? nil : Candidate(chord: chord, options: options)
+    func arrangement(_ notes: [NoteEvent]) -> ArrangementResult {
+        var dropped: [ArrangementDrop] = []
+        var playable: [NoteEvent] = []
+        playable.reserveCapacity(notes.count)
+
+        for note in notes {
+            if let reason = rangeReason(for: note.midi + transpose) {
+                dropped.append(ArrangementDrop(
+                    id: note.id,
+                    start: note.start,
+                    end: note.end,
+                    midi: note.midi,
+                    reason: reason
+                ))
+            } else {
+                playable.append(note)
+            }
         }
-        guard !candidatesByChord.isEmpty else { return [] }
+
+        var candidatesByChord: [Candidate] = []
+        for group in group(playable) {
+            let kept = prepare(group.notes, dropping: &dropped)
+            guard !kept.isEmpty else { continue }
+
+            var chord = group
+            chord.notes = kept
+            let options = candidates(for: chord)
+            if options.isEmpty {
+                for note in kept {
+                    dropped.append(ArrangementDrop(
+                        id: note.id,
+                        start: note.start,
+                        end: note.end,
+                        midi: note.midi,
+                        reason: .noVoicing
+                    ))
+                }
+                continue
+            }
+            candidatesByChord.append(Candidate(chord: chord, options: options))
+        }
+
+        guard !candidatesByChord.isEmpty else {
+            return ArrangementResult(
+                notes: [],
+                dropped: dropped,
+                sourceNoteCount: notes.count
+            )
+        }
 
         let path = bestPath(candidatesByChord)
-
         var arranged: [ArrangedNote] = []
         arranged.reserveCapacity(path.count)
         var identifier = 0
@@ -68,7 +162,7 @@ struct TabArranger {
                     id: identifier,
                     start: note.start,
                     end: note.end,
-                    midi: note.midi,
+                    midi: note.midi + transpose,
                     string: position.string,
                     fret: position.fret,
                     velocity: note.velocity
@@ -76,7 +170,32 @@ struct TabArranger {
                 identifier += 1
             }
         }
-        return arranged
+
+        return ArrangementResult(
+            notes: arranged,
+            dropped: dropped,
+            sourceNoteCount: notes.count
+        )
+    }
+
+    // MARK: - Range
+
+    /// Returns nil when a pitch has at least one placement, otherwise the most
+    /// useful explanation of why it does not. Kept static so the melody builder
+    /// can report notes that the extractor filters before arrangement.
+    static func rangeReason(for midi: Int, on fretboard: Fretboard) -> ArrangementDrop.Reason? {
+        if midi < fretboard.lowestSoundingMidi {
+            let standardLow = fretboard.strings.first?.midi ?? 0
+            return fretboard.capo > 0 && midi >= standardLow ? .belowCapo : .belowNeck
+        }
+        if midi > fretboard.highestSoundingMidi {
+            return .aboveNeck
+        }
+        return nil
+    }
+
+    private func rangeReason(for midi: Int) -> ArrangementDrop.Reason? {
+        Self.rangeReason(for: midi, on: fretboard)
     }
 
     // MARK: - Grouping
@@ -95,26 +214,72 @@ struct TabArranger {
                 groups.append(Group(start: note.start, end: note.end, notes: [note]))
             }
         }
+        return groups
+    }
 
-        return groups.map { chord in
-            var trimmed = chord
-            if trimmed.notes.count > maximumChordNotes {
-                trimmed.notes = Array(trimmed.notes
-                    .sorted { $0.velocity > $1.velocity }
-                    .prefix(maximumChordNotes))
+    /// Applies the six-note hand limit and collapses duplicate pitches while
+    /// recording exactly which source notes were omitted.
+    private func prepare(
+        _ notes: [NoteEvent],
+        dropping: inout [ArrangementDrop]
+    ) -> [NoteEvent] {
+        var kept = notes
+        if kept.count > maximumChordNotes {
+            let ranked = kept.sorted { lhs, rhs in
+                if lhs.velocity != rhs.velocity { return lhs.velocity > rhs.velocity }
+                if lhs.id != rhs.id { return lhs.id < rhs.id }
+                return lhs.start < rhs.start
             }
-            var seen = Set<Int>()
-            trimmed.notes = trimmed.notes
-                .sorted { $0.midi < $1.midi }
-                .filter { seen.insert($0.midi).inserted }
-            return trimmed
+            let selected = Array(ranked.prefix(maximumChordNotes))
+            let selectedIDs = Set(selected.map(\.id))
+            for note in kept where !selectedIDs.contains(note.id) {
+                dropping.append(ArrangementDrop(
+                    id: note.id,
+                    start: note.start,
+                    end: note.end,
+                    midi: note.midi,
+                    reason: .chordLimit
+                ))
+            }
+            kept = selected
+        }
+
+        var byPitch: [Int: NoteEvent] = [:]
+        for note in kept {
+            guard let existing = byPitch[note.midi] else {
+                byPitch[note.midi] = note
+                continue
+            }
+            if note.velocity > existing.velocity
+                || (note.velocity == existing.velocity && note.id < existing.id) {
+                byPitch[note.midi] = note
+                dropping.append(ArrangementDrop(
+                    id: existing.id,
+                    start: existing.start,
+                    end: existing.end,
+                    midi: existing.midi,
+                    reason: .duplicatePitch
+                ))
+            } else {
+                dropping.append(ArrangementDrop(
+                    id: note.id,
+                    start: note.start,
+                    end: note.end,
+                    midi: note.midi,
+                    reason: .duplicatePitch
+                ))
+            }
+        }
+
+        return byPitch.values.sorted { lhs, rhs in
+            lhs.midi == rhs.midi ? lhs.id < rhs.id : lhs.midi < rhs.midi
         }
     }
 
     // MARK: - Candidate placements
 
     private func candidates(for chord: Group) -> [Option] {
-        for span in [preferredSpan, preferredSpan + 3, fretboard.maxFret] {
+        for span in [preferredSpan, preferredSpan + 3, fretboard.relativeMaxFret] {
             let found = placements(for: chord, maximumSpan: span)
             if !found.isEmpty { return found }
         }
@@ -133,7 +298,7 @@ struct TabArranger {
                 results.append(makeOption(current))
                 return
             }
-            let midi = chord.notes[index].midi
+            let midi = chord.notes[index].midi + transpose
             for candidate in fretboard.placements(for: midi) where candidate.string >= minString {
                 let newLow = current.isEmpty ? candidate.fret : min(lowFret, candidate.fret)
                 let newHigh = current.isEmpty ? candidate.fret : max(highFret, candidate.fret)

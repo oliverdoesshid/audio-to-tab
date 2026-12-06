@@ -1,6 +1,6 @@
 import Foundation
 
-/// A guitar neck: open-string pitches plus the highest fret we allow.
+/// A guitar neck: open-string pitches plus the highest physical fret we allow.
 struct Fretboard: Hashable, Sendable {
     struct OpenString: Hashable, Sendable {
         var name: String
@@ -9,9 +9,14 @@ struct Fretboard: Hashable, Sendable {
 
     /// Ordered from lowest to highest pitch (index 0 is the 6th string).
     var strings: [OpenString]
+    /// Highest fret measured from the nut, not from the capo. A 17-fret neck
+    /// with a capo at 12 still has only five frets above the capo.
     var maxFret: Int
+    /// The fret the capo is clamped at. Tab and `Placement.fret` are relative to
+    /// this position: fret 0 means the capo, not an open string.
+    var capo: Int
 
-    static func standard(maxFret: Int = 17) -> Fretboard {
+    static func standard(maxFret: Int = 17, capo: Int = 0) -> Fretboard {
         Fretboard(
             strings: [
                 OpenString(name: "E", midi: 40),   // 6th, low E
@@ -21,7 +26,8 @@ struct Fretboard: Hashable, Sendable {
                 OpenString(name: "B", midi: 59),
                 OpenString(name: "e", midi: 64)    // 1st, high E
             ],
-            maxFret: maxFret
+            maxFret: max(0, maxFret),
+            capo: max(0, capo)
         )
     }
 
@@ -34,13 +40,28 @@ struct Fretboard: Hashable, Sendable {
         strings.map(\.name).joined(separator: " ")
     }
 
-    /// Every (string, fret) that produces `midi` on this neck.
+    var lowestSoundingMidi: Int {
+        (strings.first?.midi ?? 0) + capo
+    }
+
+    var highestSoundingMidi: Int {
+        (strings.last?.midi ?? 0) + maxFret
+    }
+
+    /// Fret numbers printed in the tab are relative to the capo. This is the
+    /// highest relative fret the physical neck still leaves available.
+    var relativeMaxFret: Int {
+        max(0, maxFret - capo)
+    }
+
+    /// Every (string, fret) that produces `midi` on this neck. The fret is
+    /// measured from the capo, so a capo at 2 makes a low E-string F# a fret 0.
     func placements(for midi: Int) -> [Placement] {
         var result: [Placement] = []
         result.reserveCapacity(strings.count)
         for (index, open) in strings.enumerated() {
-            let fret = midi - open.midi
-            if fret >= 0, fret <= maxFret {
+            let fret = midi - (open.midi + capo)
+            if fret >= 0, fret <= relativeMaxFret {
                 result.append(Placement(string: index, fret: fret))
             }
         }
@@ -60,6 +81,7 @@ struct Fretboard: Hashable, Sendable {
 struct Placement: Hashable, Sendable {
     /// 0 = lowest-pitched string.
     var string: Int
+    /// Fret measured from the capo; 0 is the capo itself.
     var fret: Int
 }
 
@@ -68,9 +90,11 @@ struct ArrangedNote: Hashable, Identifiable, Sendable {
     let id: Int
     var start: Double
     var end: Double
+    /// Sounding MIDI pitch, after any upward transpose.
     var midi: Int
     /// 0 = lowest-pitched string.
     var string: Int
+    /// Fret measured from the capo.
     var fret: Int
     var velocity: Double
 }

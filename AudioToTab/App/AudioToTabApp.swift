@@ -3,11 +3,13 @@ import SwiftUI
 @main
 struct AudioToTabApp: App {
     @State private var model = AppModel()
+    @State private var community = CommunityModel()
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(model)
+                .environment(community)
                 .tint(Color("AccentColor"))
         }
     }
@@ -31,6 +33,14 @@ struct RootView: View {
         .onOpenURL { _ in model.importPendingShare() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { model.importPendingShare() }
+        }
+        .alert("Tab library", isPresented: Binding(
+            get: { model.libraryError != nil },
+            set: { if !$0 { model.dismissLibraryError() } }
+        )) {
+            Button("OK") { model.dismissLibraryError() }
+        } message: {
+            Text(model.libraryError ?? "")
         }
     }
 }

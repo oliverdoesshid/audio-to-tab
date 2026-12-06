@@ -20,12 +20,19 @@ extension TabVoice {
 struct ResultView: View {
     let document: TabDocument
     @Environment(AppModel.self) private var model
+    @State private var isSharingToCommunity = false
+    @State private var isEditingSong = false
 
     private let fretChoices = [12, 15, 17, 19]
+    private let capoChoices = Array(0...TabArrangementLimits.maximumCapo)
+    private let transposeChoices = Array(0...TabArrangementLimits.maximumTranspose)
 
     var body: some View {
         VStack(spacing: 0) {
             header
+            if !document.chordDiagrams.isEmpty {
+                chordStrip
+            }
             Divider()
             tabScroll
             Divider()
@@ -47,6 +54,20 @@ struct ResultView: View {
                         Label("Share tab text", systemImage: "square.and.arrow.up")
                     }
 
+                    ShareLink(
+                        item: midiExport,
+                        subject: Text(document.title),
+                        message: Text("Raw guitar tab MIDI")
+                    ) {
+                        Label("Share MIDI", systemImage: "music.note")
+                    }
+
+                    Button {
+                        isSharingToCommunity = true
+                    } label: {
+                        Label("Share to community", systemImage: "person.2")
+                    }
+
                     Menu("Max fret") {
                         ForEach(fretChoices, id: \.self) { fret in
                             Button {
@@ -61,6 +82,34 @@ struct ResultView: View {
                         }
                     }
 
+                    Menu("Capo") {
+                        ForEach(capoChoices, id: \.self) { fret in
+                            Button {
+                                model.setCapo(fret)
+                            } label: {
+                                if fret == document.capo {
+                                    Label(fret == 0 ? "No capo" : "Capo \(fret)", systemImage: "checkmark")
+                                } else {
+                                    Text(fret == 0 ? "No capo" : "Capo \(fret)")
+                                }
+                            }
+                        }
+                    }
+
+                    Menu("Transpose") {
+                        ForEach(transposeChoices, id: \.self) { semitones in
+                            Button {
+                                model.setTranspose(semitones)
+                            } label: {
+                                if semitones == document.transpose {
+                                    Label(semitones == 0 ? "No transpose" : "+\(semitones) semitones", systemImage: "checkmark")
+                                } else {
+                                    Text(semitones == 0 ? "No transpose" : "+\(semitones) semitones")
+                                }
+                            }
+                        }
+                    }
+
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
@@ -69,26 +118,87 @@ struct ResultView: View {
         .task(id: document.id) {
             await model.prepareTab()
         }
+        .onChange(of: document.id) { _, _ in
+            // A voice, capo or fret rebuild owns a new document and stops the
+            // tab at zero. Do not carry a stale drag target into it.
+            model.cancelScrub()
+        }
+        .sheet(isPresented: $isSharingToCommunity) {
+            CommunityUploadView(document: document)
+        }
+        .sheet(isPresented: $isEditingSong) {
+            if let song = model.songMetadata {
+                SongDetailsEditor(song: song, artworkData: model.artworkData)
+            }
+        }
+    }
+
+    private var midiExport: MidiExportFile {
+        MidiExportFile(
+            data: MidiExporter.data(notes: document.notes),
+            fileName: MidiExporter.fileName(for: document.title)
+        )
     }
 
     private var activeSystem: Int? {
-        guard model.playbackTime > 0 else { return nil }
-        return document.systemIndex(at: model.playbackTime)
+        document.systemIndex(at: model.playbackTime)
     }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(document.title)
-                .font(.headline)
-                .lineLimit(1)
-                .truncationMode(.tail)
+            // The song is the identity of the result, so it sits above the tab
+            // quality chips instead of below the chord diagrams.
+            if let song = model.songMetadata {
+                SongDetailsCard(
+                    song: song,
+                    artworkData: model.artworkData,
+                    recognitionMessage: model.recognitionMessage,
+                    canEdit: model.canEditSongDetails,
+                    isIdentifying: model.isIdentifyingSong,
+                    onEdit: { isEditingSong = true }
+                )
+                .padding(.bottom, 2)
+            } else {
+                Text(document.title)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     chip("\(document.noteCount) notes", icon: "music.note")
                     chip(document.fretRangeLabel, icon: "guitars")
                     chip(document.tuningLine, icon: "tuningfork")
+                    if document.transpose > 0 {
+                        chip("+\(document.transpose)", icon: "arrow.up")
+                    }
                 }
+            }
+
+            Text(document.arrangementSummary)
+                .font(.caption2)
+                .foregroundStyle(document.droppedCount > 0 ? Color.orange : Color.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let droppedSummary = document.droppedSummary {
+                Text(droppedSummary)
+                    .font(.caption2)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if !document.droppedDetails.isEmpty {
+                DisclosureGroup("Dropped notes") {
+                    VStack(alignment: .leading, spacing: 3) {
+                        ForEach(Array(document.droppedDetails.indices), id: \.self) { index in
+                            Text(document.droppedDetails[index])
+                        }
+                    }
+                    .padding(.top, 3)
+                }
+                .font(.caption2)
+                .tint(.orange)
             }
 
             Text("\(document.engine.name) · \(document.engine.detail)")
@@ -126,6 +236,19 @@ struct ResultView: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private var chordStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: 10) {
+                ForEach(document.chordDiagrams) { diagram in
+                    ChordDiagramView(diagram: diagram)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+        }
+        .background(Color(uiColor: .secondarySystemGroupedBackground))
     }
 
     private func chip(_ text: String, icon: String) -> some View {
@@ -175,7 +298,7 @@ struct ResultView: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             .accessibilityLabel("Audio source")
-            .disabled(!model.canSwitchPlaybackMode)
+            .disabled(!model.canSwitchPlaybackMode || model.isScrubbing)
 
             if let error = model.originalPlaybackError {
                 Text(error)
@@ -192,6 +315,15 @@ struct ResultView: View {
                 sourcePicker
             }
 
+            seekBar
+
+            if model.playbackMode == .tab, model.isPlaybackPreparing, model.canSwitchPlaybackMode {
+                Text("Switch to Original to seek while the tab renders.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
             HStack(spacing: 14) {
                 Button {
                     model.togglePlayback()
@@ -202,16 +334,13 @@ struct ResultView: View {
                         .frame(width: 50, height: 50)
                         .background(Color.accentColor, in: Circle())
                 }
-                .disabled(model.isPlaybackPreparing)
-                .opacity(model.isPlaybackPreparing ? 0.5 : 1)
+                .disabled(!model.canPlayPlayback || model.isScrubbing)
+                .opacity(!model.canPlayPlayback || model.isScrubbing ? 0.5 : 1)
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(statusLine)
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
-                    Text("\(TimeText.clock(model.playbackTime)) / \(TimeText.clock(model.playbackDuration))")
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
                 }
 
                 Spacer(minLength: 0)
@@ -232,8 +361,55 @@ struct ResultView: View {
         .background(.regularMaterial)
     }
 
+    /// The slider reads the active transport's clock, so pressing play, playing
+    /// to the end, switching sources and scrubbing all move the same highlight.
+    /// A scrub pauses first; the play intent is restored only on release.
+    private var seekBar: some View {
+        VStack(spacing: 2) {
+            Slider(
+                value: Binding(
+                    get: { model.playbackTime },
+                    set: { model.seek(to: $0) }
+                ),
+                in: 0...max(model.playbackDuration, 0.01),
+                onEditingChanged: { editing in
+                    if editing {
+                        model.beginScrub()
+                    } else {
+                        model.endScrub()
+                    }
+                }
+            )
+            .tint(.accentColor)
+            .disabled(!model.canSeekPlayback)
+            .accessibilityLabel("Playback position, \(model.playbackMode.label)")
+            .accessibilityValue(
+                "\(TimeText.clock(model.playbackTime)) of \(TimeText.clock(model.playbackDuration))"
+            )
+
+            HStack {
+                Text("0:00")
+                Spacer()
+                Text(TimeText.clock(model.playbackTime))
+                Spacer()
+                Text(TimeText.clock(model.playbackDuration))
+            }
+            .font(.caption2.monospacedDigit())
+            .foregroundStyle(.secondary)
+            .accessibilityHidden(true)
+        }
+    }
+
     private var statusLine: String {
+        if document.noteCount == 0, model.playbackMode == .tab {
+            return "No notes fit this capo and transpose"
+        }
         if model.isPlaybackPreparing { return "Rendering guitar audio…" }
+        if !model.isPlaybackPlaying,
+           model.playbackDuration > 0,
+           model.playbackTime >= model.playbackDuration - 0.05 {
+            return "End — press play to replay"
+        }
         if model.playbackMode == .original { return "Original audio" }
         if let chord = document.chord(at: model.playbackTime) { return chord }
         return document.tuningLine

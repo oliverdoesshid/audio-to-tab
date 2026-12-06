@@ -119,7 +119,15 @@ final class TabPlayer {
               !audio.samples.isEmpty, duration > 0 else { return }
         guard ensureEngine(), let node else { return }
 
-        let startTime = min(max(0, offset), max(0, duration - 0.05))
+        // Match OriginalPlayer: Play at the end starts a new pass rather than
+        // scheduling a buffer that the ticker would stop on its first tick.
+        let startTime: Double
+        if offset >= duration - 0.05 {
+            startTime = 0
+        } else {
+            startTime = min(max(0, offset), max(0, duration - 0.05))
+        }
+        offset = startTime
         let frame = Int(startTime * audio.sampleRate)
         guard let buffer = makeBuffer(from: audio, startingAt: frame) else { return }
 

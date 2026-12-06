@@ -9,23 +9,24 @@ export const STANDARD = [
   { name: "G", midi: 55 }, { name: "B", midi: 59 }, { name: "e", midi: 64 },
 ];
 
-export function placements(midi, maxFret) {
+export function placements(midi, maxFret, capo = 0) {
   const out = [];
+  const relativeMaxFret = Math.max(0, maxFret - capo);
   STANDARD.forEach((string, index) => {
-    const fret = midi - string.midi;
-    if (fret >= 0 && fret <= maxFret) out.push({ string: index, fret });
+    const fret = midi - (string.midi + capo);
+    if (fret >= 0 && fret <= relativeMaxFret) out.push({ string: index, fret });
   });
   return out;
 }
 
-export function isPlayable(midi, maxFret = 17) {
-  return placements(midi, maxFret).length > 0;
+export function isPlayable(midi, maxFret = 17, capo = 0) {
+  return placements(midi, maxFret, capo).length > 0;
 }
 
 export const MELODY_ONSET_GAP = 0.025;
 
-export function extractMelody(notes, maxFret = 17) {
-  const playable = notes.filter((note) => isPlayable(note.midi, maxFret));
+export function extractMelody(notes, maxFret = 17, capo = 0, transpose = 0) {
+  const playable = notes.filter((note) => isPlayable(note.midi + transpose, maxFret, capo));
   if (playable.length <= 1) return playable;
 
   const ordered = [...playable].sort((a, b) => (a.start === b.start ? b.midi - a.midi : a.start - b.start));

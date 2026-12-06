@@ -10,8 +10,8 @@ import Foundation
 ///
 /// This file is compiled into both targets, so keep it free of UIKit.
 enum ShareInbox {
-    /// Must match `group.com.example.AudioToTab` in Config/*.entitlements.
-    static let appGroup = "group.com.example.AudioToTab"
+    /// Must match `group.com.oliverdoesshid.audiototab` in Config/*.entitlements.
+    static let appGroup = "group.com.oliverdoesshid.audiototab"
     private static let folderName = "Inbox"
 
     private static func directory(creating: Bool) -> URL? {

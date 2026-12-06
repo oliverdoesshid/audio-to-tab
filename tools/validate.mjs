@@ -61,7 +61,7 @@ function group(notes, tolerance = 0.06, maxChordNotes = 6) {
   });
 }
 
-function makeOption(positions, maxFret) {
+function makeOption(positions, relativeMaxFret) {
   const frets = positions.map((p) => p.fret);
   const mean = frets.reduce((a, b) => a + b, 0) / Math.max(1, frets.length);
   const low = Math.min(...frets);
@@ -69,21 +69,22 @@ function makeOption(positions, maxFret) {
   const open = frets.filter((f) => f === 0).length;
   let cost = 0.55 * mean - 0.9 * open + 2.5 * Math.max(0, high - low - 2);
   if (mean > 12) cost += 1.5;
-  if (high > maxFret) cost += 10;
+  if (high > relativeMaxFret) cost += 10;
   return { positions, mean, strings: new Set(positions.map((p) => p.string)), cost };
 }
 
-function placementsFor(group_, maxFret, maxSpan, limit = 96) {
+function placementsFor(group_, maxFret, maxSpan, limit = 96, capo = 0, transpose = 0) {
   const results = [];
   const current = [];
+  const relativeMaxFret = Math.max(0, maxFret - capo);
   function search(i, minString, low, high) {
     if (results.length >= limit) return;
     if (i === group_.notes.length) {
       // Copy: `current` keeps being mutated by the search.
-      results.push(makeOption([...current], maxFret));
+      results.push(makeOption([...current], relativeMaxFret));
       return;
     }
-    for (const c of placements(group_.notes[i].midi, maxFret)) {
+    for (const c of placements(group_.notes[i].midi + transpose, maxFret, capo)) {
       if (c.string < minString) continue;
       const nl = current.length === 0 ? c.fret : Math.min(low, c.fret);
       const nh = current.length === 0 ? c.fret : Math.max(high, c.fret);
@@ -97,19 +98,30 @@ function placementsFor(group_, maxFret, maxSpan, limit = 96) {
   return results;
 }
 
-function optionsFor(group_, maxFret, preferredSpan = 4, limit = 96) {
-  for (const span of [preferredSpan, preferredSpan + 3, maxFret]) {
-    const found = placementsFor(group_, maxFret, span, limit);
+function optionsFor(group_, maxFret, preferredSpan = 4, limit = 96, capo = 0, transpose = 0) {
+  const relativeMaxFret = Math.max(0, maxFret - capo);
+  for (const span of [preferredSpan, preferredSpan + 3, relativeMaxFret]) {
+    const found = placementsFor(group_, maxFret, span, limit, capo, transpose);
     if (found.length > 0) return found;
   }
   return [];
 }
 
-function arrange(notes, maxFret = 17, tolerance = 0.06) {
-  const playable = notes.filter((n) => isPlayable(n.midi, maxFret));
+function rangeReason(midi, maxFret, capo) {
+  const low = STANDARD[0].midi + capo;
+  const high = STANDARD[STANDARD.length - 1].midi + maxFret;
+  if (midi < low) {
+    return capo > 0 && midi >= STANDARD[0].midi ? 'belowCapo' : 'belowNeck';
+  }
+  if (midi > high) return 'aboveNeck';
+  return null;
+}
+
+function arrange(notes, maxFret = 17, tolerance = 0.06, capo = 0, transpose = 0) {
+  const playable = notes.filter((n) => isPlayable(n.midi + transpose, maxFret, capo));
   if (playable.length === 0) return [];
   const groups = group(playable, tolerance);
-  const options = groups.map((g) => optionsFor(g, maxFret));
+  const options = groups.map((g) => optionsFor(g, maxFret, 4, 96, capo, transpose));
   const sequence = [];
   groups.forEach((g, i) => {
     if (options[i].length > 0) sequence.push({ group: g, options: options[i] });
@@ -160,12 +172,28 @@ function arrange(notes, maxFret = 17, tolerance = 0.06) {
       if (index >= entry.group.notes.length) return;
       const note = entry.group.notes[index];
       arranged.push({
-        id: id++, start: note.start, end: note.end, midi: note.midi,
+        id: id++, start: note.start, end: note.end, midi: note.midi + transpose,
         string: position.string, fret: position.fret, velocity: note.velocity,
       });
     });
   });
   return arranged;
+}
+
+function arrangementReport(notes, maxFret = 17, tolerance = 0.06, capo = 0, transpose = 0) {
+  const dropped = notes
+    .map((source) => ({ source, reason: rangeReason(source.midi + transpose, maxFret, capo) }))
+    .filter((entry) => entry.reason !== null)
+    .map((entry) => ({
+      id: entry.source.id,
+      midi: entry.source.midi,
+      reason: entry.reason,
+    }));
+  return {
+    notes: arrange(notes, maxFret, tolerance, capo, transpose),
+    dropped,
+    sourceNoteCount: notes.length,
+  };
 }
 
 // ---------------------------------------------------------------- renderer
@@ -451,6 +479,51 @@ check('triad chord span is playable',
 const outOfRange = [{ start: 0, end: 0.3, midi: 30, velocity: 1 }];
 check('notes below the neck are dropped', arrange(outOfRange).length === 0);
 
+const capoNote = [{ id: 0, start: 0, end: 0.3, midi: 42, velocity: 1 }];
+const capoTab = arrange(capoNote, 17, 0.06, 2);
+check('capo 2 makes F#2 a low-E fret 0',
+  capoTab.length === 1 && capoTab[0].string === 0 && capoTab[0].fret === 0,
+  JSON.stringify(capoTab[0]));
+check('capo-relative tab reproduces the sounding pitch',
+  capoTab.every((n) => STANDARD[n.string].midi + 2 + n.fret === n.midi));
+check('capo 2 drops the low E below it', arrange([
+  { start: 0, end: 0.3, midi: 40, velocity: 1 },
+], 17, 0.06, 2).length === 0);
+
+const raised = arrange([{ start: 0, end: 0.3, midi: 40, velocity: 1 }], 17, 0.06, 0, 12);
+check('upward transpose raises the sounding pitch', raised.length === 1 && raised[0].midi === 52,
+  JSON.stringify(raised[0]));
+const capoReport = arrangementReport([
+  { id: 1, start: 0, end: 0.3, midi: 40, velocity: 1 },
+  { id: 2, start: 0, end: 0.3, midi: 100, velocity: 1 },
+], 17, 0.06, 2);
+check('the arrangement report separates below-capo and above-neck drops',
+  capoReport.notes.length === 0
+    && capoReport.dropped.some((d) => d.reason === 'belowCapo')
+    && capoReport.dropped.some((d) => d.reason === 'aboveNeck'),
+  JSON.stringify(capoReport));
+check('the arrangement report accounts for every source note',
+  capoReport.notes.length + capoReport.dropped.length === capoReport.sourceNoteCount);
+const highCapoNeck = arrangementReport([
+  { id: 3, start: 0, end: 0.3, midi: 81, velocity: 1 },
+  { id: 4, start: 0, end: 0.3, midi: 82, velocity: 1 },
+], 17, 0.06, 12);
+check('capo 12 keeps the five physical frets above it',
+  highCapoNeck.notes.length === 1
+    && highCapoNeck.notes[0].string === 5
+    && highCapoNeck.notes[0].fret === 5,
+  JSON.stringify(highCapoNeck));
+check('capo 12 drops the note above the physical neck',
+  highCapoNeck.dropped.some((d) => d.reason === 'aboveNeck'),
+  JSON.stringify(highCapoNeck));
+check('capo 12 leaves only the capo on a 12-fret neck',
+  isPlayable(76, 12, 12) && !isPlayable(77, 12, 12));
+const capoMelody = extractMelody([
+  { start: 0, end: 0.3, midi: 42, velocity: 1 },
+], 17, 2);
+check('melody mode sees the capo while selecting a line', capoMelody.length === 1,
+  String(capoMelody.length));
+
 const crowded = [40, 47, 52, 56, 59, 64, 67, 71].map((midi, i) => ({
   start: 0, end: 0.4, midi, velocity: 0.7, id: i,
 }));
@@ -734,6 +807,76 @@ function playbackSwitchGate() {
   };
 }
 
+// Mirrors the result transport's scrub transaction. A drag pauses once and
+// keeps the play intent until release; a value-only accessibility change pauses,
+// seeks and resumes in one step. Both clamp to the active source's duration.
+function seekGate() {
+  let mode = 'tab';
+  let scrubbing = false;
+  let wasPlaying = false;
+  const tab = { time: 0, duration: 10, playing: false, preparing: false, prepared: true, notes: 1 };
+  const original = { time: 0, duration: 20, playing: false, ready: true };
+  const active = () => (mode === 'tab' ? tab : original);
+  const canSeek = () => active().duration > 0
+    && (mode === 'tab' ? tab.notes > 0 && tab.prepared && !tab.preparing : original.ready);
+  const canPlay = () => mode === 'tab'
+    ? tab.notes > 0 && tab.prepared && !tab.preparing
+    : original.ready;
+  const resume = () => {
+    if (!canSeek() || active().time >= active().duration - 0.05) return false;
+    active().playing = true;
+    return true;
+  };
+  return {
+    get mode() { return mode; },
+    get time() { return active().time; },
+    get playing() { return active().playing; },
+    get scrubbing() { return scrubbing; },
+    canPlay,
+    setTab(time, playing, notes = 1) {
+      tab.time = time;
+      tab.playing = playing;
+      tab.notes = notes;
+      tab.prepared = true;
+      tab.preparing = false;
+    },
+    setOriginal(time, playing, ready = true) {
+      original.time = time;
+      original.playing = playing;
+      original.ready = ready;
+    },
+    setMode(next) { mode = next; },
+    markTabPreparing() { tab.preparing = true; },
+    begin() {
+      if (!canSeek() || scrubbing) return false;
+      wasPlaying = active().playing;
+      scrubbing = true;
+      active().playing = false;
+      return true;
+    },
+    seek(time) {
+      if (!canSeek()) return false;
+      const playing = active().playing;
+      if (playing) active().playing = false;
+      active().time = Math.min(Math.max(0, time), active().duration);
+      if (playing && !scrubbing) resume();
+      return true;
+    },
+    end() {
+      if (!scrubbing) return false;
+      const shouldResume = wasPlaying;
+      scrubbing = false;
+      wasPlaying = false;
+      if (shouldResume) resume();
+      return true;
+    },
+    cancel() {
+      scrubbing = false;
+      wasPlaying = false;
+    },
+  };
+}
+
 console.log('\nPlayback source switch');
 {
   const gate = playbackSwitchGate();
@@ -758,6 +901,59 @@ console.log('\nPlayback source switch');
 
   gate.stop();
   check('stopping the transport clears both clocks', gate.time === 0 && !gate.playing);
+}
+
+console.log('\nPlayback seek');
+{
+  const gate = seekGate();
+  gate.setTab(3, true);
+  check('starting a scrub pauses the active transport',
+    gate.begin() && gate.scrubbing && !gate.playing);
+  check('a drag moves the playhead while paused',
+    gate.seek(4.5) && gate.time === 4.5 && !gate.playing);
+  check('releasing restores play intent', gate.end() && !gate.scrubbing && gate.playing);
+
+  gate.setTab(9.95, true);
+  gate.begin();
+  check('a drag clamps to the tab duration', gate.seek(99) && gate.time === 10);
+  check('a scrub at the end does not restart playback',
+    gate.end() && !gate.playing && gate.time === 10);
+
+  gate.setTab(2, false);
+  gate.begin();
+  gate.seek(5);
+  check('a paused scrub stays paused on release', gate.end() && !gate.playing && gate.time === 5);
+
+  gate.setTab(3, true);
+  check('a value-only seek pauses, moves and resumes',
+    gate.seek(6) && gate.time === 6 && gate.playing && !gate.scrubbing);
+
+  gate.setMode('original');
+  gate.setOriginal(18, true);
+  gate.begin();
+  check('a drag clamps to the original duration', gate.seek(99) && gate.time === 20);
+  check('releasing at the original end stays paused', gate.end() && !gate.playing);
+
+  gate.setMode('tab');
+  gate.setTab(1, true);
+  gate.markTabPreparing();
+  check('a tab rebuild blocks seeking until its buffer is ready',
+    !gate.begin() && !gate.seek(2));
+
+  gate.setMode('original');
+  check('Original remains seekable while the tab renders', gate.begin() && gate.scrubbing);
+  gate.cancel();
+  check('cancelling a scrub clears its pause intent', !gate.scrubbing && !gate.end());
+
+  gate.setMode('tab');
+  gate.setTab(0, false, 0);
+  check('an empty tab cannot play or seek', !gate.canPlay() && !gate.begin());
+  gate.setMode('original');
+  gate.setOriginal(4, false);
+  check('Original still plays with an empty tab', gate.canPlay());
+  check('Original still seeks with an empty tab',
+    gate.begin() && gate.seek(5) && gate.time === 5);
+  gate.end();
 }
 
 console.log('\nPlayer prepare handoff');

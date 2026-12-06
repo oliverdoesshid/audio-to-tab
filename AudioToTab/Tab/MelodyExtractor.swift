@@ -18,8 +18,12 @@ enum MelodyExtractor {
     /// not be collapsed before the arranger sees it.
     static let onsetGap = 0.025
 
-    static func melody(from notes: [NoteEvent], on fretboard: Fretboard) -> [NoteEvent] {
-        let candidates = notes.filter { fretboard.isPlayable($0.midi) }
+    static func melody(
+        from notes: [NoteEvent],
+        on fretboard: Fretboard,
+        transpose: Int = 0
+    ) -> [NoteEvent] {
+        let candidates = notes.filter { fretboard.isPlayable($0.midi + transpose) }
         guard candidates.count > 1 else { return candidates }
 
         let ordered = candidates.sorted { lhs, rhs in

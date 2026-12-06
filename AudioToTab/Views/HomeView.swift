@@ -8,6 +8,7 @@ struct HomeView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @State private var isImporting = false
+    @State private var pendingDelete: SavedTabSummary?
 
     var body: some View {
         ScrollView {
@@ -20,6 +21,8 @@ struct HomeView: View {
                 } else if case .failed(let message) = model.phase {
                     errorCard(message)
                 }
+                recentCard
+                communityCard
                 footer
             }
             .padding(.horizontal, 20)
@@ -30,6 +33,25 @@ struct HomeView: View {
         // "access is off" on the card.
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { model.recorder.clearMessage() }
+        }
+        .task {
+            await model.loadRecentTabs()
+        }
+        .confirmationDialog(
+            "Delete this tab?",
+            isPresented: Binding(
+                get: { pendingDelete != nil },
+                set: { if !$0 { pendingDelete = nil } }
+            ),
+            presenting: pendingDelete
+        ) { tab in
+            Button("Delete", role: .destructive) {
+                pendingDelete = nil
+                Task { await model.deleteSavedTab(tab.id) }
+            }
+            Button("Cancel", role: .cancel) { pendingDelete = nil }
+        } message: { tab in
+            Text("“\(tab.title)” and its source audio will be removed from this iPhone.")
         }
         .fileImporter(
             isPresented: $isImporting,
@@ -211,6 +233,135 @@ struct HomeView: View {
         .disabled(model.isWorking || model.recorder.isRecording)
     }
 
+    private var recentCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("RECENT")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .kerning(0.8)
+                Spacer()
+                if !model.recentTabs.isEmpty {
+                    Text("\(model.recentTabs.count)")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            if model.recentTabs.isEmpty {
+                Text("Finished tabs appear here and survive relaunch. Each one keeps its source audio.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(model.recentTabs) { tab in
+                        recentRow(tab)
+                        if let last = model.recentTabs.last, tab.id != last.id {
+                            Divider().padding(.leading, 46)
+                        }
+                    }
+                }
+
+                Text("Keeps the newest \(TabLibraryLimits.maxTabs) tabs, up to \(TabLibraryLimits.maxMegabytes) MB; the oldest is removed first.")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(16)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+        .disabled(model.isWorking || model.recorder.isRecording)
+    }
+
+    private func recentRow(_ tab: SavedTabSummary) -> some View {
+        HStack(spacing: 10) {
+            Button {
+                model.openSavedTab(tab.id)
+            } label: {
+                HStack(spacing: 10) {
+                    SavedArtworkThumbnail(url: tab.artworkURL)
+                        .frame(width: 36, height: 36)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(tab.title)
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                        if let artist = tab.artist, !artist.isEmpty {
+                            Text(artist)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        Text("\(tab.noteCount) notes · \(TimeText.clock(tab.duration)) · \(tab.voice.label)\(tab.settingsSuffix)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                        Text(tab.createdAt.formatted(date: .abbreviated, time: .shortened))
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                pendingDelete = tab
+            } label: {
+                Image(systemName: "trash")
+                    .font(.caption)
+                    .frame(width: 32, height: 32)
+                    .background(Color.primary.opacity(0.06), in: Circle())
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondary)
+            .accessibilityLabel("Delete \(tab.title)")
+        }
+        .padding(.vertical, 6)
+    }
+
+    private var communityCard: some View {
+        NavigationLink {
+            CommunityView()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "person.2.fill")
+                    .font(.title3)
+                    .foregroundStyle(.tint)
+                    .frame(width: 38, height: 38)
+                    .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("COMMUNITY")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .kerning(0.8)
+                    Text("Browse tabs shared by other players")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Text("Read public sheets; upload your own from a finished tab.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Spacer(minLength: 0)
+
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(16)
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
     private var workingCard: some View {
         HStack(spacing: 12) {
             ProgressView()
@@ -243,7 +394,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 6) {
             Label {
                 Text(model.hasModel
-                     ? "Transcription runs entirely on this iPhone, and the app makes no network requests."
+                     ? "Transcription runs on this iPhone. Naming a song sends a Shazam signature, then the matched title to MusicBrainz for its release and cover; community sheets use iCloud only when you publish or browse."
                      : "Model missing: add Resources/nmp.mlpackage to the app target.")
             } icon: {
                 Image(systemName: model.hasModel ? "lock" : "exclamationmark.triangle")

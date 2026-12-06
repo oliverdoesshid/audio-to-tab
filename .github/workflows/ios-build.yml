@@ -1,11 +1,12 @@
 name: iOS build
 
-# Puts the Swift through a real compiler without a Mac in the loop. Three jobs run in
+# Puts the Swift through a real compiler without a Mac in the loop. Four jobs run in
 # parallel and answer different questions:
 #
 #   checked-in  — does the hand-written project.pbxproj build as committed?
 #   xcodegen    — does project.yml regenerate into something that builds?
-#   checks      — do the algorithm, project and bench self-tests still pass?
+#   checks      — do the algorithm, project, bench and tracked-file checks still pass?
+#   secrets     — does any commit in the full history contain a high-confidence secret?
 #
 # The build jobs compile the app target, which pulls in the share extension through
 # its target dependency, for the iOS Simulator SDK with the app's 17.0 deployment floor.
@@ -47,6 +48,42 @@ jobs:
           xcodebuild -version
           xcode-select -p
           xcrun simctl list runtimes | sed -n '1,15p'
+
+      - name: MIDI export timing
+        run: |
+          set -o pipefail
+          swiftc -parse-as-library AudioToTab/Tab/Fretboard.swift \
+            AudioToTab/Tab/MidiExporter.swift \
+            AudioToTab/Tab/MidiExportFile.swift \
+            Tests/MidiExportTimingTests.swift \
+            -o "$RUNNER_TEMP/midi-export-timing"
+          "$RUNNER_TEMP/midi-export-timing"
+
+      - name: Tab arrangement settings
+        run: |
+          set -o pipefail
+          swiftc -parse-as-library AudioToTab/Analysis/NoteEvent.swift \
+            AudioToTab/Tab/Fretboard.swift \
+            AudioToTab/Tab/TabRenderer.swift \
+            AudioToTab/Tab/TabArranger.swift \
+            AudioToTab/Tab/MelodyExtractor.swift \
+            AudioToTab/Tab/ChordEstimator.swift \
+            AudioToTab/Tab/ChordDiagram.swift \
+            AudioToTab/Tab/TabDocument.swift \
+            AudioToTab/Song/SongMetadata.swift \
+            AudioToTab/Library/SavedTab.swift \
+            AudioToTab/Community/Community.swift \
+            Tests/TabArrangementTests.swift \
+            -o "$RUNNER_TEMP/tab-arrangement-settings"
+          "$RUNNER_TEMP/tab-arrangement-settings"
+
+      - name: Community submission rules
+        run: |
+          set -o pipefail
+          swiftc -parse-as-library AudioToTab/Community/Community.swift \
+            Tests/CommunitySubmissionTests.swift \
+            -o "$RUNNER_TEMP/community-submission-rules"
+          "$RUNNER_TEMP/community-submission-rules"
 
       - name: Build
         run: |
@@ -100,6 +137,8 @@ jobs:
           path: build.log
 
   checks:
+    # Keep the original status name: an existing branch-protection rule may
+    # already require "Algorithm checks". The tracked-file step lives here.
     name: Algorithm checks
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -114,8 +153,68 @@ jobs:
       - name: Install bench dependency
         run: bun install --frozen-lockfile
 
-      - name: Validate algorithms, project wiring and bench
+      - name: Validate algorithms, project wiring, tracked files and bench
         run: |
           bun tools/validate.mjs
           bun tools/check-project.mjs
+          bun tools/check-gitignore.mjs
           bun tools/roundtrip/bench.mjs --self-test
+
+  secrets:
+    name: Secret history scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # Gitleaks needs every commit, not just the checked-out tree.
+          fetch-depth: 0
+
+      - name: Require full history
+        run: |
+          if [ "$(git rev-parse --is-shallow-repository)" != "false" ]; then
+            echo "::error::This checkout is shallow, so the history scan would miss commits. Check actions/checkout fetch-depth."
+            exit 1
+          fi
+
+      # Pin both the Gitleaks release and its Linux x64 checksum so a moved tag
+      # cannot change what runs in CI. Bump the version and SHA together.
+      - name: Install Gitleaks
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+          GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl --fail --show-error --location --retry 3 --retry-delay 2 \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            -o "$archive"
+          echo "${GITLEAKS_SHA256}  ${archive}" | sha256sum --check --strict
+          tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
+          # The release tar stores the binary without the executable bit.
+          chmod +x "$RUNNER_TEMP/gitleaks"
+
+      - name: Scan every commit for secrets
+        run: |
+          set -euo pipefail
+          # Keep the scan policy CI-owned. A pull request must not be able to add
+          # a .gitleaks.toml allowlist, a .gitleaksignore, or an inline
+          # `gitleaks:allow` comment and make its own secrets invisible.
+          config="$RUNNER_TEMP/gitleaks.toml"
+          cat > "$config" <<'TOML'
+          [extend]
+          useDefault = true
+          TOML
+          # Gitleaks reads <source>/.gitleaksignore unconditionally, even when
+          # a custom ignore path is supplied, so delete the repository copy.
+          rm -f -- .gitleaksignore
+          "$RUNNER_TEMP/gitleaks" git \
+            --config "$config" \
+            --ignore-gitleaks-allow \
+            --log-opts=--all \
+            --redact \
+            --verbose \
+            --no-banner \
+            --no-color \
+            --exit-code 1 \
+            .
