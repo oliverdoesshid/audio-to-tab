@@ -136,6 +136,59 @@ export function score(truth, detected, tolerance, looseTolerance) {
   };
 }
 
+/**
+ * Score melody mode against an explicit melody line. The extractor returns one
+ * selected note per attack; any selected note that is not the annotated melody
+ * counts against tune precision, while accompaniment kept is the separate
+ * "did it drop the accompaniment" signal. `detected` is the full detector output,
+ * used only to separate upstream misses from notes this extractor left behind.
+ */
+export function scoreMelody(melody, accompaniment, selected, tolerance, looseTolerance, detected) {
+  const strict = match(melody, selected, tolerance);
+  const loose = match(melody, selected, looseTolerance);
+  const available = match(melody, detected, tolerance);
+  const availableTruth = new Set(available.pairs.map((pair) => pair.truth));
+  const accompanimentStrict = match(accompaniment, selected, tolerance);
+  const accompanimentAvailable = match(accompaniment, detected, tolerance);
+  const strictRates = rates(strict.pairs.length, strict.extra.length, strict.missed.length);
+  const looseRates = rates(loose.pairs.length, loose.extra.length, loose.missed.length);
+
+  return {
+    truth: melody.length,
+    selected: selected.length,
+    available: available.pairs.length,
+    selectionRecall: available.pairs.length === 0 ? null : strict.pairs.length / available.pairs.length,
+    missedUpstream: melody.length - available.pairs.length,
+    truePositives: strict.pairs.length,
+    falsePositives: strict.extra.length,
+    falseNegatives: strict.missed.length,
+    precision: strictRates.precision,
+    recall: strictRates.recall,
+    f1: strictRates.f1,
+    looseTruePositives: loose.pairs.length,
+    looseFalsePositives: loose.extra.length,
+    looseFalseNegatives: loose.missed.length,
+    loosePrecision: looseRates.precision,
+    looseRecall: looseRates.recall,
+    looseF1: looseRates.f1,
+    accompanimentTruth: accompaniment.length,
+    accompanimentAvailable: accompanimentAvailable.pairs.length,
+    accompanimentKept: accompanimentStrict.pairs.length,
+    accompanimentDropped: accompaniment.length === 0
+      ? 0
+      : 1 - accompanimentStrict.pairs.length / accompaniment.length,
+    accompanimentDroppedOfDetected: accompanimentAvailable.pairs.length === 0
+      ? null
+      : 1 - accompanimentStrict.pairs.length / accompanimentAvailable.pairs.length,
+    onset: statistics(strict.pairs.map((pair) => pair.error)),
+    pairs: strict.pairs,
+    missed: strict.missed,
+    missedUpstreamNotes: strict.missed.filter((note) => !availableTruth.has(note)),
+    missedSelectionNotes: strict.missed.filter((note) => availableTruth.has(note)),
+    extra: strict.extra,
+  };
+}
+
 /** 95% Wilson score interval lower bound, for small-sample caveats. */
 export function wilsonLower(successes, total) {
   if (total === 0) return 0;

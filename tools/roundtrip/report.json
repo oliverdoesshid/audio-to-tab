@@ -1,11 +1,11 @@
 {
-  "generated": "2026-12-05 23:44:27 UTC",
+  "generated": "2026-12-06 02:14:22 UTC",
   "model": {
     "name": "nmp.onnx",
     "bytes": 230444,
     "sha256": "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec"
   },
-  "scope": "all 9 types (18 clips)",
+  "scope": "all 10 types (21 clips)",
   "invocation": "bun tools/roundtrip/bench.mjs <model>",
   "tolerance": 0.05,
   "looseTolerance": 0.1,
@@ -17,7 +17,7 @@
     {
       "name": "clip catalogue covers every declared type",
       "pass": true,
-      "detail": "9 types, 18 clips, 237 scripted notes"
+      "detail": "10 types, 21 clips, 359 scripted notes"
     },
     {
       "name": "low-riff stays on the low strings",
@@ -33,6 +33,21 @@
       "name": "high-register leads start at B4 or above",
       "pass": true,
       "detail": "bottom 71"
+    },
+    {
+      "name": "dense-mix clips expose an explicit melody line",
+      "pass": true,
+      "detail": "3 clips"
+    },
+    {
+      "name": "dense-mix melody is a disjoint part of the full mix",
+      "pass": true,
+      "detail": "bass-chord-tune: 8/44, pedal-chord-tune: 8/48, strummed-tune: 6/30"
+    },
+    {
+      "name": "dense-mix melody stays above the accompaniment it overlaps",
+      "pass": true,
+      "detail": ""
     },
     {
       "name": "scorer counts an exact detection as a true positive",
@@ -55,9 +70,34 @@
       "detail": "1 TP, 1 same-pitch extras"
     },
     {
+      "name": "melody scorer separates tune hits from kept accompaniment",
+      "pass": true,
+      "detail": "2 tune, 1/2 accompaniment kept"
+    },
+    {
+      "name": "melody scorer separates upstream misses from selection misses",
+      "pass": true,
+      "detail": "1 detected, 1 selected of detected"
+    },
+    {
+      "name": "melody scorer flags a detected tune note the extractor left behind",
+      "pass": true,
+      "detail": "2 detected, 1 selected"
+    },
+    {
+      "name": "melody scorer leaves selection recall undefined with no detected tune",
+      "pass": true,
+      "detail": "0 detected, recall null"
+    },
+    {
       "name": "filtered report derives its own scope",
       "pass": true,
       "detail": "scope text follows the data"
+    },
+    {
+      "name": "melody report carries tune and accompaniment rates",
+      "pass": true,
+      "detail": "tune 87.5%, accompaniment dropped 90.0%"
     },
     {
       "name": "synth is deterministic",
@@ -139,7 +179,6 @@
     {
       "id": "single-line",
       "label": "Single-note lines",
-      "clips": 2,
       "truth": 19,
       "detected": 28,
       "truePositives": 17,
@@ -156,6 +195,7 @@
         "noNearby": 0,
         "otherPitch": 8
       },
+      "clips": 2,
       "precision": 0.6071428571428571,
       "recall": 0.8947368421052632,
       "f1": 0.7234042553191489,
@@ -172,7 +212,6 @@
     {
       "id": "fast-line",
       "label": "Fast single-note lines",
-      "clips": 2,
       "truth": 34,
       "detected": 35,
       "truePositives": 25,
@@ -189,6 +228,7 @@
         "noNearby": 0,
         "otherPitch": 3
       },
+      "clips": 2,
       "precision": 0.7142857142857143,
       "recall": 0.7352941176470589,
       "f1": 0.7246376811594202,
@@ -205,7 +245,6 @@
     {
       "id": "repeated-notes",
       "label": "Repeated notes",
-      "clips": 2,
       "truth": 24,
       "detected": 27,
       "truePositives": 24,
@@ -222,6 +261,7 @@
         "noNearby": 0,
         "otherPitch": 1
       },
+      "clips": 2,
       "precision": 0.8888888888888888,
       "recall": 1,
       "f1": 0.9411764705882353,
@@ -238,7 +278,6 @@
     {
       "id": "open-chords",
       "label": "Open chords",
-      "clips": 2,
       "truth": 47,
       "detected": 47,
       "truePositives": 34,
@@ -255,6 +294,7 @@
         "noNearby": 5,
         "otherPitch": 0
       },
+      "clips": 2,
       "precision": 0.723404255319149,
       "recall": 0.723404255319149,
       "f1": 0.723404255319149,
@@ -271,7 +311,6 @@
     {
       "id": "power-chords",
       "label": "Power chords",
-      "clips": 2,
       "truth": 20,
       "detected": 29,
       "truePositives": 20,
@@ -288,6 +327,7 @@
         "noNearby": 4,
         "otherPitch": 1
       },
+      "clips": 2,
       "precision": 0.6896551724137931,
       "recall": 1,
       "f1": 0.8163265306122449,
@@ -304,7 +344,6 @@
     {
       "id": "arpeggios",
       "label": "Arpeggios",
-      "clips": 2,
       "truth": 20,
       "detected": 29,
       "truePositives": 17,
@@ -321,6 +360,7 @@
         "noNearby": 4,
         "otherPitch": 1
       },
+      "clips": 2,
       "precision": 0.5862068965517241,
       "recall": 0.85,
       "f1": 0.6938775510204082,
@@ -337,7 +377,6 @@
     {
       "id": "high-register",
       "label": "High-register leads",
-      "clips": 2,
       "truth": 15,
       "detected": 18,
       "truePositives": 14,
@@ -354,6 +393,7 @@
         "noNearby": 0,
         "otherPitch": 3
       },
+      "clips": 2,
       "precision": 0.7777777777777778,
       "recall": 0.9333333333333333,
       "f1": 0.8484848484848485,
@@ -370,7 +410,6 @@
     {
       "id": "mixed",
       "label": "Bass plus chords or melody",
-      "clips": 2,
       "truth": 25,
       "detected": 34,
       "truePositives": 24,
@@ -387,6 +426,7 @@
         "noNearby": 1,
         "otherPitch": 3
       },
+      "clips": 2,
       "precision": 0.7058823529411765,
       "recall": 0.96,
       "f1": 0.8135593220338982,
@@ -401,9 +441,41 @@
       }
     },
     {
+      "id": "dense-mix",
+      "label": "Dense mixes with a melody",
+      "truth": 122,
+      "detected": 115,
+      "truePositives": 89,
+      "falsePositives": 26,
+      "falseNegatives": 33,
+      "looseTruePositives": 90,
+      "looseFalsePositives": 25,
+      "looseFalseNegatives": 32,
+      "lateSamePitch": 1,
+      "absent": 32,
+      "extras": {
+        "samePitch": 10,
+        "octave": 9,
+        "noNearby": 3,
+        "otherPitch": 4
+      },
+      "clips": 3,
+      "precision": 0.7739130434782608,
+      "recall": 0.7295081967213115,
+      "f1": 0.751054852320675,
+      "loosePrecision": 0.782608695652174,
+      "looseRecall": 0.7377049180327869,
+      "looseF1": 0.7594936708860759,
+      "onset": {
+        "median": 0.006961451247165518,
+        "meanAbs": 0.01126637111773553,
+        "p90": 0.03164126984127025,
+        "signedMedian": -0.0033333333333331883
+      }
+    },
+    {
       "id": "full-chords",
       "label": "Barre/full chords",
-      "clips": 2,
       "truth": 33,
       "detected": 31,
       "truePositives": 21,
@@ -420,6 +492,7 @@
         "noNearby": 5,
         "otherPitch": 0
       },
+      "clips": 2,
       "precision": 0.6774193548387096,
       "recall": 0.6363636363636364,
       "f1": 0.65625,
@@ -435,36 +508,190 @@
     }
   ],
   "totals": {
-    "clips": 18,
-    "truth": 237,
-    "detected": 278,
-    "truePositives": 196,
-    "falsePositives": 82,
-    "falseNegatives": 41,
-    "looseTruePositives": 209,
-    "looseFalsePositives": 69,
-    "looseFalseNegatives": 28,
-    "lateSamePitch": 13,
-    "absent": 28,
+    "truth": 359,
+    "detected": 393,
+    "truePositives": 285,
+    "falsePositives": 108,
+    "falseNegatives": 74,
+    "looseTruePositives": 299,
+    "looseFalsePositives": 94,
+    "looseFalseNegatives": 60,
+    "lateSamePitch": 14,
+    "absent": 60,
     "extras": {
-      "samePitch": 16,
-      "octave": 27,
-      "noNearby": 19,
-      "otherPitch": 20
+      "samePitch": 26,
+      "octave": 36,
+      "noNearby": 22,
+      "otherPitch": 24
     },
-    "precision": 0.7050359712230215,
-    "recall": 0.8270042194092827,
-    "f1": 0.7611650485436894,
-    "loosePrecision": 0.7517985611510791,
-    "looseRecall": 0.8818565400843882,
-    "looseF1": 0.8116504854368932,
+    "clips": 21,
+    "precision": 0.7251908396946565,
+    "recall": 0.7938718662952646,
+    "f1": 0.7579787234042553,
+    "loosePrecision": 0.7608142493638677,
+    "looseRecall": 0.8328690807799443,
+    "looseF1": 0.7952127659574468,
     "onset": {
       "median": 0.0070607709750567516,
-      "meanAbs": 0.009742209264658236,
-      "p90": 0.020760090702948375,
-      "signedMedian": -0.005351473922902472
+      "meanAbs": 0.010218175597724479,
+      "p90": 0.02303854875283451,
+      "signedMedian": -0.005260770975056728
     },
-    "seconds": 104.57972789115647
+    "seconds": 117.79963718820864
+  },
+  "melody": {
+    "byType": [
+      {
+        "id": "dense-mix",
+        "label": "Dense mixes with a melody",
+        "truth": 22,
+        "selected": 48,
+        "truePositives": 9,
+        "falsePositives": 39,
+        "falseNegatives": 13,
+        "looseTruePositives": 9,
+        "looseFalsePositives": 39,
+        "looseFalseNegatives": 13,
+        "accompanimentTruth": 100,
+        "accompanimentAvailable": 78,
+        "accompanimentKept": 21,
+        "available": 11,
+        "missedUpstream": 11,
+        "clips": 3,
+        "precision": 0.1875,
+        "recall": 0.4090909090909091,
+        "f1": 0.2571428571428571,
+        "selectionRecall": 0.8181818181818182,
+        "loosePrecision": 0.1875,
+        "looseRecall": 0.4090909090909091,
+        "looseF1": 0.2571428571428571,
+        "accompanimentDropped": 0.79,
+        "accompanimentDroppedOfDetected": 0.7307692307692308,
+        "onset": {
+          "median": 0.0053061224489796555,
+          "meanAbs": 0.009291408415218076,
+          "p90": 0.02765034013605483,
+          "signedMedian": -0.002902494331065819
+        }
+      }
+    ],
+    "totals": {
+      "truth": 22,
+      "selected": 48,
+      "truePositives": 9,
+      "falsePositives": 39,
+      "falseNegatives": 13,
+      "looseTruePositives": 9,
+      "looseFalsePositives": 39,
+      "looseFalseNegatives": 13,
+      "accompanimentTruth": 100,
+      "accompanimentAvailable": 78,
+      "accompanimentKept": 21,
+      "available": 11,
+      "missedUpstream": 11,
+      "clips": 3,
+      "precision": 0.1875,
+      "recall": 0.4090909090909091,
+      "f1": 0.2571428571428571,
+      "selectionRecall": 0.8181818181818182,
+      "loosePrecision": 0.1875,
+      "looseRecall": 0.4090909090909091,
+      "looseF1": 0.2571428571428571,
+      "accompanimentDropped": 0.79,
+      "accompanimentDroppedOfDetected": 0.7307692307692308,
+      "onset": {
+        "median": 0.0053061224489796555,
+        "meanAbs": 0.009291408415218076,
+        "p90": 0.02765034013605483,
+        "signedMedian": -0.002902494331065819
+      }
+    },
+    "examples": [
+      {
+        "clip": "dense-mix/bass-chord-tune",
+        "kind": "not detected in ±50 ms",
+        "midi": 64,
+        "start": 0.58
+      },
+      {
+        "clip": "dense-mix/bass-chord-tune",
+        "kind": "not detected in ±50 ms",
+        "midi": 71,
+        "start": 1.63
+      },
+      {
+        "clip": "dense-mix/bass-chord-tune",
+        "kind": "selection miss",
+        "midi": 69,
+        "start": 1.28
+      },
+      {
+        "clip": "dense-mix/bass-chord-tune",
+        "kind": "selection miss",
+        "midi": 69,
+        "start": 1.98
+      },
+      {
+        "clip": "dense-mix/bass-chord-tune",
+        "kind": "kept non-tune",
+        "midi": 64,
+        "start": 0.4179591836734694
+      },
+      {
+        "clip": "dense-mix/bass-chord-tune",
+        "kind": "kept non-tune",
+        "midi": 60,
+        "start": 0.7778684807256235
+      },
+      {
+        "clip": "dense-mix/pedal-chord-tune",
+        "kind": "not detected in ±50 ms",
+        "midi": 71,
+        "start": 0.6
+      },
+      {
+        "clip": "dense-mix/pedal-chord-tune",
+        "kind": "not detected in ±50 ms",
+        "midi": 74,
+        "start": 1.24
+      },
+      {
+        "clip": "dense-mix/pedal-chord-tune",
+        "kind": "kept non-tune",
+        "midi": 56,
+        "start": 0.4295691609977324
+      },
+      {
+        "clip": "dense-mix/pedal-chord-tune",
+        "kind": "kept non-tune",
+        "midi": 55,
+        "start": 0.7430385487528345
+      },
+      {
+        "clip": "dense-mix/strummed-tune",
+        "kind": "not detected in ±50 ms",
+        "midi": 67,
+        "start": 0.93
+      },
+      {
+        "clip": "dense-mix/strummed-tune",
+        "kind": "not detected in ±50 ms",
+        "midi": 71,
+        "start": 1.63
+      },
+      {
+        "clip": "dense-mix/strummed-tune",
+        "kind": "kept non-tune",
+        "midi": 62,
+        "start": 0.40634920634920635
+      },
+      {
+        "clip": "dense-mix/strummed-tune",
+        "kind": "kept non-tune",
+        "midi": 55,
+        "start": 0.7662585034013606
+      }
+    ]
   },
   "clips": [
     {
@@ -523,7 +750,8 @@
           "start": 0.3947392290249433,
           "end": 0.8359183673469388
         }
-      ]
+      ],
+      "melody": null
     },
     {
       "type": "single-line",
@@ -607,7 +835,8 @@
           "start": 2.323279365079365,
           "end": 2.4625990929705215
         }
-      ]
+      ],
+      "melody": null
     },
     {
       "type": "fast-line",
@@ -676,7 +905,8 @@
           "start": 0.615328798185941,
           "end": 0.8126984126984127
         }
-      ]
+      ],
+      "melody": null
     },
     {
       "type": "fast-line",
@@ -780,7 +1010,8 @@
           "start": 0.47600907029478456,
           "end": 0.6501587301587302
         }
-      ]
+      ],
+      "melody": null
     },
     {
       "type": "repeated-notes",
@@ -828,7 +1059,8 @@
           "start": 2.950218140589569,
           "end": 3.217247619047619
         }
-      ]
+      ],
+      "melody": null
     },
     {
       "type": "repeated-notes",
@@ -871,7 +1103,8 @@
           "start": 1.3583673469387756,
           "end": 1.555736961451247
         }
-      ]
+      ],
+      "melody": null
     },
     {
       "type": "open-chords",
@@ -1000,7 +1233,8 @@
           "start": 5.389597278911564,
           "end": 5.610186848072562
         }
-      ]
+      ],
+      "melody": null
     },
     {
       "type": "open-chords",
@@ -1079,7 +1313,8 @@
           "start": 4.925198185941043,
           "end": 5.099347845804989
         }
-      ]
+      ],
+      "melody": null
     },
     {
       "type": "power-chords",
@@ -1137,7 +1372,8 @@
           "start": 0.9171882086167801,
           "end": 1.3931972789115645
         }
-      ]
+      ],
+      "melody": null
     },
     {
       "type": "power-chords",
@@ -1200,7 +1436,8 @@
           "start": 2.2420095238095237,
           "end": 2.4974290249433104
         }
-      ]
+      ],
+      "melody": null
     },
     {
       "type": "arpeggios",
@@ -1264,7 +1501,8 @@
           "start": 2.3813292517006803,
           "end": 2.91538820861678
         }
-      ]
+      ],
+      "melody": null
     },
     {
       "type": "arpeggios",
@@ -1353,7 +1591,8 @@
           "start": 1.1609977324263039,
           "end": 1.3003174603174603
         }
-      ]
+      ],
+      "melody": null
     },
     {
       "type": "high-register",
@@ -1401,7 +1640,8 @@
           "start": 2.1839596371882086,
           "end": 2.450989115646258
         }
-      ]
+      ],
+      "melody": null
     },
     {
       "type": "high-register",
@@ -1455,7 +1695,8 @@
           "start": 1.8808163265306121,
           "end": 2.1142997732426303
         }
-      ]
+      ],
+      "melody": null
     },
     {
       "type": "mixed",
@@ -1519,7 +1760,8 @@
           "start": 0.3947392290249433,
           "end": 1.0565079365079366
         }
-      ]
+      ],
+      "melody": null
     },
     {
       "type": "mixed",
@@ -1587,7 +1829,848 @@
           "start": 4.321479365079365,
           "end": 4.484019047619047
         }
-      ]
+      ],
+      "melody": null
+    },
+    {
+      "type": "dense-mix",
+      "id": "bass-chord-tune",
+      "summary": "Open E-minor, A-minor, C and G shapes under a high melody",
+      "duration": 4.69,
+      "range": {
+        "min": 40,
+        "max": 71
+      },
+      "truth": 44,
+      "detected": 47,
+      "truePositives": 37,
+      "falsePositives": 10,
+      "falseNegatives": 7,
+      "precision": 0.7872340425531915,
+      "recall": 0.8409090909090909,
+      "f1": 0.8131868131868133,
+      "loosePrecision": 0.7872340425531915,
+      "looseRecall": 0.8409090909090909,
+      "looseF1": 0.8131868131868133,
+      "lateSamePitch": 0,
+      "absent": 7,
+      "onset": {
+        "median": 0.006258503401360582,
+        "meanAbs": 0.00974467120181412,
+        "p90": 0.0193510204081635,
+        "signedMedian": -0.002570975056689573
+      },
+      "extras": {
+        "samePitch": 2,
+        "octave": 4,
+        "noNearby": 1,
+        "otherPitch": 3
+      },
+      "missed": [
+        {
+          "midi": 59,
+          "start": 0.44,
+          "end": 0.94
+        },
+        {
+          "midi": 64,
+          "start": 0.58,
+          "end": 0.8799999999999999
+        },
+        {
+          "midi": 71,
+          "start": 1.63,
+          "end": 1.93
+        },
+        {
+          "midi": 52,
+          "start": 2.17,
+          "end": 2.67
+        },
+        {
+          "midi": 60,
+          "start": 2.19,
+          "end": 2.69
+        },
+        {
+          "midi": 59,
+          "start": 2.89,
+          "end": 3.39
+        },
+        {
+          "midi": 67,
+          "start": 3.03,
+          "end": 3.38
+        }
+      ],
+      "extra": [
+        {
+          "midi": 55,
+          "start": 3.3565673469387756,
+          "end": 3.530717006802721
+        },
+        {
+          "midi": 47,
+          "start": 3.0430979591836733,
+          "end": 3.530717006802721
+        },
+        {
+          "midi": 43,
+          "start": 2.892168253968254,
+          "end": 3.1359777777777778
+        },
+        {
+          "midi": 55,
+          "start": 2.671578684807256,
+          "end": 2.880558276643991
+        },
+        {
+          "midi": 67,
+          "start": 2.5322589569161,
+          "end": 2.7296285714285715
+        },
+        {
+          "midi": 57,
+          "start": 1.9853061224489796,
+          "end": 2.2420095238095237
+        },
+        {
+          "midi": 47,
+          "start": 1.8459863945578232,
+          "end": 1.986590022675737
+        },
+        {
+          "midi": 52,
+          "start": 1.2654875283446712,
+          "end": 1.6718367346938776
+        },
+        {
+          "midi": 64,
+          "start": 0.4179591836734694,
+          "end": 0.6501587301587302
+        },
+        {
+          "midi": 48,
+          "start": 0.9404081632653061,
+          "end": 1.1145578231292517
+        }
+      ],
+      "melody": {
+        "truth": 8,
+        "selected": 17,
+        "available": 5,
+        "selectionRecall": 0.6,
+        "missedUpstream": 3,
+        "truePositives": 3,
+        "falsePositives": 14,
+        "falseNegatives": 5,
+        "precision": 0.17647058823529413,
+        "recall": 0.375,
+        "f1": 0.24,
+        "loosePrecision": 0.17647058823529413,
+        "looseRecall": 0.375,
+        "looseF1": 0.24,
+        "accompanimentTruth": 36,
+        "accompanimentAvailable": 32,
+        "accompanimentKept": 7,
+        "accompanimentDropped": 0.8055555555555556,
+        "accompanimentDroppedOfDetected": 0.78125,
+        "onset": {
+          "median": 0.008421315192744139,
+          "meanAbs": 0.012577475434618401,
+          "p90": 0.024421768707483027,
+          "signedMedian": -0.008421315192744139
+        },
+        "missed": [
+          {
+            "midi": 64,
+            "start": 0.58,
+            "end": 0.8799999999999999
+          },
+          {
+            "midi": 69,
+            "start": 1.28,
+            "end": 1.58
+          },
+          {
+            "midi": 71,
+            "start": 1.63,
+            "end": 1.93
+          },
+          {
+            "midi": 69,
+            "start": 1.98,
+            "end": 2.28
+          },
+          {
+            "midi": 67,
+            "start": 3.03,
+            "end": 3.38
+          }
+        ],
+        "missedUpstreamNotes": [
+          {
+            "midi": 64,
+            "start": 0.58,
+            "end": 0.8799999999999999
+          },
+          {
+            "midi": 71,
+            "start": 1.63,
+            "end": 1.93
+          },
+          {
+            "midi": 67,
+            "start": 3.03,
+            "end": 3.38
+          }
+        ],
+        "missedSelectionNotes": [
+          {
+            "midi": 69,
+            "start": 1.28,
+            "end": 1.58
+          },
+          {
+            "midi": 69,
+            "start": 1.98,
+            "end": 2.28
+          }
+        ],
+        "extra": [
+          {
+            "midi": 64,
+            "start": 0.4179591836734694,
+            "end": 0.6501587301587302
+          },
+          {
+            "midi": 60,
+            "start": 0.7778684807256235,
+            "end": 0.905578231292517
+          },
+          {
+            "midi": 48,
+            "start": 0.9404081632653061,
+            "end": 1.1029478458049886
+          },
+          {
+            "midi": 52,
+            "start": 1.1029478458049886,
+            "end": 1.2654875283446712
+          },
+          {
+            "midi": 52,
+            "start": 1.2654875283446712,
+            "end": 1.4396371882086167
+          },
+          {
+            "midi": 47,
+            "start": 1.4628571428571429,
+            "end": 1.822766439909297
+          },
+          {
+            "midi": 52,
+            "start": 1.822766439909297,
+            "end": 1.9620861678004535
+          },
+          {
+            "midi": 57,
+            "start": 1.9853061224489796,
+            "end": 2.1607396825396825
+          },
+          {
+            "midi": 55,
+            "start": 2.1723496598639453,
+            "end": 2.334889342403628
+          },
+          {
+            "midi": 67,
+            "start": 2.5322589569161,
+            "end": 2.671578684807256
+          },
+          {
+            "midi": 40,
+            "start": 2.834118367346939,
+            "end": 2.8689482993197277
+          },
+          {
+            "midi": 47,
+            "start": 2.8689482993197277,
+            "end": 3.0430979591836733
+          },
+          {
+            "midi": 47,
+            "start": 3.0430979591836733,
+            "end": 3.3565673469387756
+          },
+          {
+            "midi": 55,
+            "start": 3.3565673469387756,
+            "end": 3.530717006802721
+          }
+        ]
+      }
+    },
+    {
+      "type": "dense-mix",
+      "id": "pedal-chord-tune",
+      "summary": "Pedal E chord shapes with a moving top line",
+      "duration": 4.4399999999999995,
+      "range": {
+        "min": 40,
+        "max": 74
+      },
+      "truth": 48,
+      "detected": 41,
+      "truePositives": 30,
+      "falsePositives": 11,
+      "falseNegatives": 18,
+      "precision": 0.7317073170731707,
+      "recall": 0.625,
+      "f1": 0.6741573033707865,
+      "loosePrecision": 0.7317073170731707,
+      "looseRecall": 0.625,
+      "looseF1": 0.6741573033707865,
+      "lateSamePitch": 0,
+      "absent": 18,
+      "onset": {
+        "median": 0.008412698412698427,
+        "meanAbs": 0.014273333333333369,
+        "p90": 0.03672063492063504,
+        "signedMedian": -0.0033333333333331883
+      },
+      "extras": {
+        "samePitch": 6,
+        "octave": 2,
+        "noNearby": 2,
+        "otherPitch": 1
+      },
+      "missed": [
+        {
+          "midi": 59,
+          "start": 0.44,
+          "end": 0.89
+        },
+        {
+          "midi": 71,
+          "start": 0.6,
+          "end": 0.84
+        },
+        {
+          "midi": 47,
+          "start": 0.73,
+          "end": 1.18
+        },
+        {
+          "midi": 47,
+          "start": 1.05,
+          "end": 1.5
+        },
+        {
+          "midi": 52,
+          "start": 1.06,
+          "end": 1.51
+        },
+        {
+          "midi": 74,
+          "start": 1.24,
+          "end": 1.48
+        },
+        {
+          "midi": 47,
+          "start": 1.37,
+          "end": 1.82
+        },
+        {
+          "midi": 72,
+          "start": 1.56,
+          "end": 1.8
+        },
+        {
+          "midi": 47,
+          "start": 1.69,
+          "end": 2.14
+        },
+        {
+          "midi": 52,
+          "start": 1.7,
+          "end": 2.15
+        },
+        {
+          "midi": 71,
+          "start": 1.88,
+          "end": 2.12
+        },
+        {
+          "midi": 47,
+          "start": 2.01,
+          "end": 2.46
+        },
+        {
+          "midi": 59,
+          "start": 2.04,
+          "end": 2.49
+        },
+        {
+          "midi": 47,
+          "start": 2.3299999999999996,
+          "end": 2.78
+        },
+        {
+          "midi": 67,
+          "start": 2.52,
+          "end": 2.76
+        },
+        {
+          "midi": 47,
+          "start": 2.65,
+          "end": 3.1
+        },
+        {
+          "midi": 52,
+          "start": 2.66,
+          "end": 3.1100000000000003
+        },
+        {
+          "midi": 64,
+          "start": 2.84,
+          "end": 3.1399999999999997
+        }
+      ],
+      "extra": [
+        {
+          "midi": 47,
+          "start": 2.857338321995465,
+          "end": 3.263687528344671
+        },
+        {
+          "midi": 47,
+          "start": 2.4625990929705215,
+          "end": 2.857338321995465
+        },
+        {
+          "midi": 47,
+          "start": 2.1955696145124715,
+          "end": 2.4625990929705215
+        },
+        {
+          "midi": 47,
+          "start": 1.822766439909297,
+          "end": 2.1955696145124715
+        },
+        {
+          "midi": 47,
+          "start": 1.486077097505669,
+          "end": 1.822766439909297
+        },
+        {
+          "midi": 47,
+          "start": 1.195827664399093,
+          "end": 1.486077097505669
+        },
+        {
+          "midi": 47,
+          "start": 0.8591383219954648,
+          "end": 1.195827664399093
+        },
+        {
+          "midi": 64,
+          "start": 3.0779278911564627,
+          "end": 3.240467573696145
+        },
+        {
+          "midi": 59,
+          "start": 3.0779278911564627,
+          "end": 3.217247619047619
+        },
+        {
+          "midi": 52,
+          "start": 1.2190476190476192,
+          "end": 1.3583673469387756
+        },
+        {
+          "midi": 64,
+          "start": 2.659968707482993,
+          "end": 2.903778231292517
+        }
+      ],
+      "melody": {
+        "truth": 8,
+        "selected": 19,
+        "available": 2,
+        "selectionRecall": 1,
+        "missedUpstream": 6,
+        "truePositives": 2,
+        "falsePositives": 17,
+        "falseNegatives": 6,
+        "precision": 0.10526315789473684,
+        "recall": 0.25,
+        "f1": 0.14814814814814814,
+        "loosePrecision": 0.10526315789473684,
+        "looseRecall": 0.25,
+        "looseF1": 0.14814814814814814,
+        "accompanimentTruth": 40,
+        "accompanimentAvailable": 28,
+        "accompanimentKept": 10,
+        "accompanimentDropped": 0.75,
+        "accompanimentDroppedOfDetected": 0.6428571428571428,
+        "onset": {
+          "median": 0.02765034013605483,
+          "meanAbs": 0.015231065759637397,
+          "p90": 0.02765034013605483,
+          "signedMedian": -0.0028117913832199637
+        },
+        "missed": [
+          {
+            "midi": 71,
+            "start": 0.6,
+            "end": 0.84
+          },
+          {
+            "midi": 74,
+            "start": 1.24,
+            "end": 1.48
+          },
+          {
+            "midi": 72,
+            "start": 1.56,
+            "end": 1.8
+          },
+          {
+            "midi": 71,
+            "start": 1.88,
+            "end": 2.12
+          },
+          {
+            "midi": 67,
+            "start": 2.52,
+            "end": 2.76
+          },
+          {
+            "midi": 64,
+            "start": 2.84,
+            "end": 3.1399999999999997
+          }
+        ],
+        "missedUpstreamNotes": [
+          {
+            "midi": 71,
+            "start": 0.6,
+            "end": 0.84
+          },
+          {
+            "midi": 74,
+            "start": 1.24,
+            "end": 1.48
+          },
+          {
+            "midi": 72,
+            "start": 1.56,
+            "end": 1.8
+          },
+          {
+            "midi": 71,
+            "start": 1.88,
+            "end": 2.12
+          },
+          {
+            "midi": 67,
+            "start": 2.52,
+            "end": 2.76
+          },
+          {
+            "midi": 64,
+            "start": 2.84,
+            "end": 3.1399999999999997
+          }
+        ],
+        "missedSelectionNotes": [],
+        "extra": [
+          {
+            "midi": 56,
+            "start": 0.4295691609977324,
+            "end": 0.7198185941043084
+          },
+          {
+            "midi": 55,
+            "start": 0.7430385487528345,
+            "end": 0.8591383219954648
+          },
+          {
+            "midi": 47,
+            "start": 0.8591383219954648,
+            "end": 0.9171882086167801
+          },
+          {
+            "midi": 59,
+            "start": 1.0332879818594105,
+            "end": 1.0681179138321995
+          },
+          {
+            "midi": 56,
+            "start": 1.0681179138321995,
+            "end": 1.195827664399093
+          },
+          {
+            "midi": 52,
+            "start": 1.2190476190476192,
+            "end": 1.3583673469387756
+          },
+          {
+            "midi": 55,
+            "start": 1.3815873015873017,
+            "end": 1.486077097505669
+          },
+          {
+            "midi": 47,
+            "start": 1.486077097505669,
+            "end": 1.6834467120181407
+          },
+          {
+            "midi": 56,
+            "start": 1.7066666666666668,
+            "end": 1.822766439909297
+          },
+          {
+            "midi": 47,
+            "start": 1.822766439909297,
+            "end": 2.021419954648526
+          },
+          {
+            "midi": 55,
+            "start": 2.021419954648526,
+            "end": 2.1723496598639453
+          },
+          {
+            "midi": 59,
+            "start": 2.323279365079365,
+            "end": 2.358109297052154
+          },
+          {
+            "midi": 56,
+            "start": 2.358109297052154,
+            "end": 2.4625990929705215
+          },
+          {
+            "midi": 47,
+            "start": 2.4625990929705215,
+            "end": 2.64835873015873
+          },
+          {
+            "midi": 55,
+            "start": 2.671578684807256,
+            "end": 2.857338321995465
+          },
+          {
+            "midi": 47,
+            "start": 2.857338321995465,
+            "end": 3.0779278911564627
+          },
+          {
+            "midi": 64,
+            "start": 3.0779278911564627,
+            "end": 3.240467573696145
+          }
+        ]
+      }
+    },
+    {
+      "type": "dense-mix",
+      "id": "strummed-tune",
+      "summary": "Open G-C-D shapes with a melody on the unwound e string",
+      "duration": 4.09,
+      "range": {
+        "min": 43,
+        "max": 71
+      },
+      "truth": 30,
+      "detected": 27,
+      "truePositives": 22,
+      "falsePositives": 5,
+      "falseNegatives": 8,
+      "precision": 0.8148148148148148,
+      "recall": 0.7333333333333333,
+      "f1": 0.7719298245614035,
+      "loosePrecision": 0.8518518518518519,
+      "looseRecall": 0.7666666666666667,
+      "looseF1": 0.8070175438596491,
+      "lateSamePitch": 1,
+      "absent": 7,
+      "onset": {
+        "median": 0.006720634920635238,
+        "meanAbs": 0.009725190682333571,
+        "p90": 0.01795918367346938,
+        "signedMedian": -0.003832199546485393
+      },
+      "extras": {
+        "samePitch": 2,
+        "octave": 3,
+        "noNearby": 0,
+        "otherPitch": 0
+      },
+      "missed": [
+        {
+          "midi": 59,
+          "start": 0.44,
+          "end": 1.04
+        },
+        {
+          "midi": 60,
+          "start": 0.79,
+          "end": 1.3900000000000001
+        },
+        {
+          "midi": 67,
+          "start": 0.93,
+          "end": 1.21
+        },
+        {
+          "midi": 62,
+          "start": 1.1400000000000001,
+          "end": 1.7400000000000002
+        },
+        {
+          "midi": 71,
+          "start": 1.63,
+          "end": 1.91
+        },
+        {
+          "midi": 48,
+          "start": 1.81,
+          "end": 2.41
+        },
+        {
+          "midi": 60,
+          "start": 1.84,
+          "end": 2.44
+        },
+        {
+          "midi": 62,
+          "start": 2.19,
+          "end": 2.79
+        }
+      ],
+      "extra": [
+        {
+          "midi": 48,
+          "start": 1.9040362811791383,
+          "end": 2.4858190476190476
+        },
+        {
+          "midi": 59,
+          "start": 1.6253968253968254,
+          "end": 1.811156462585034
+        },
+        {
+          "midi": 71,
+          "start": 1.474467120181406,
+          "end": 1.7182766439909296
+        },
+        {
+          "midi": 62,
+          "start": 1.4628571428571429,
+          "end": 1.7414965986394557
+        },
+        {
+          "midi": 62,
+          "start": 0.40634920634920635,
+          "end": 0.5572789115646258
+        }
+      ],
+      "melody": {
+        "truth": 6,
+        "selected": 12,
+        "available": 4,
+        "selectionRecall": 1,
+        "missedUpstream": 2,
+        "truePositives": 4,
+        "falsePositives": 8,
+        "falseNegatives": 2,
+        "precision": 0.3333333333333333,
+        "recall": 0.6666666666666666,
+        "f1": 0.4444444444444444,
+        "loosePrecision": 0.3333333333333333,
+        "looseRecall": 0.6666666666666666,
+        "looseF1": 0.4444444444444444,
+        "accompanimentTruth": 24,
+        "accompanimentAvailable": 18,
+        "accompanimentKept": 4,
+        "accompanimentDropped": 0.8333333333333334,
+        "accompanimentDroppedOfDetected": 0.7777777777777778,
+        "onset": {
+          "median": 0.0053061224489796555,
+          "meanAbs": 0.003857029478458174,
+          "p90": 0.006720634920635238,
+          "signedMedian": 0.0004988662131519828
+        },
+        "missed": [
+          {
+            "midi": 67,
+            "start": 0.93,
+            "end": 1.21
+          },
+          {
+            "midi": 71,
+            "start": 1.63,
+            "end": 1.91
+          }
+        ],
+        "missedUpstreamNotes": [
+          {
+            "midi": 67,
+            "start": 0.93,
+            "end": 1.21
+          },
+          {
+            "midi": 71,
+            "start": 1.63,
+            "end": 1.91
+          }
+        ],
+        "missedSelectionNotes": [],
+        "extra": [
+          {
+            "midi": 62,
+            "start": 0.40634920634920635,
+            "end": 0.5572789115646258
+          },
+          {
+            "midi": 55,
+            "start": 0.7662585034013606,
+            "end": 1.1145578231292517
+          },
+          {
+            "midi": 57,
+            "start": 1.1261678004535147,
+            "end": 1.2770975056689342
+          },
+          {
+            "midi": 71,
+            "start": 1.474467120181406,
+            "end": 1.6253968253968254
+          },
+          {
+            "midi": 59,
+            "start": 1.6253968253968254,
+            "end": 1.811156462585034
+          },
+          {
+            "midi": 55,
+            "start": 1.8343764172335602,
+            "end": 1.9040362811791383
+          },
+          {
+            "midi": 48,
+            "start": 1.9040362811791383,
+            "end": 1.9853061224489796
+          },
+          {
+            "midi": 57,
+            "start": 2.1723496598639453,
+            "end": 2.323279365079365
+          }
+        ]
+      }
     },
     {
       "type": "full-chords",
@@ -1696,7 +2779,8 @@
           "start": 1.474467120181406,
           "end": 1.8692063492063493
         }
-      ]
+      ],
+      "melody": null
     },
     {
       "type": "full-chords",
@@ -1775,7 +2859,8 @@
           "start": 6.49382902494331,
           "end": 6.865348299319728
         }
-      ]
+      ],
+      "melody": null
     }
   ],
   "examples": [

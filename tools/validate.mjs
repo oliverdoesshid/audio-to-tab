@@ -14,11 +14,13 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeNotes } from './golden/decode-mirror.mjs';
-
-const STANDARD = [
-  { name: 'E', midi: 40 }, { name: 'A', midi: 45 }, { name: 'D', midi: 50 },
-  { name: 'G', midi: 55 }, { name: 'B', midi: 59 }, { name: 'e', midi: 64 },
-];
+import {
+  MELODY_ONSET_GAP,
+  STANDARD,
+  extractMelody,
+  isPlayable,
+  placements,
+} from './melody-mirror.mjs';
 
 const failures = [];
 function check(name, condition, detail = '') {
@@ -29,18 +31,6 @@ function check(name, condition, detail = '') {
     failures.push(name);
   }
 }
-
-// ---------------------------------------------------------------- fretboard
-
-function placements(midi, maxFret) {
-  const out = [];
-  STANDARD.forEach((s, i) => {
-    const fret = midi - s.midi;
-    if (fret >= 0 && fret <= maxFret) out.push({ string: i, fret });
-  });
-  return out;
-}
-const isPlayable = (midi, maxFret) => placements(midi, maxFret).length > 0;
 
 // ---------------------------------------------------------------- arranger
 
@@ -176,77 +166,6 @@ function arrange(notes, maxFret = 17, tolerance = 0.06) {
     });
   });
   return arranged;
-}
-
-// ---------------------------------------------------------------- melody
-
-const MELODY_ONSET_GAP = 0.025;
-
-// Mirror of MelodyExtractor.swift: one tracked top line from the decoder's
-// polyphonic note events. Nothing here re-runs the model or re-times a note.
-function extractMelody(notes, maxFret = 17) {
-  const playable = notes.filter((n) => isPlayable(n.midi, maxFret));
-  if (playable.length <= 1) return playable;
-
-  const ordered = [...playable].sort((a, b) => (a.start === b.start ? b.midi - a.midi : a.start - b.start));
-  const groups = [];
-  for (const note of ordered) {
-    const last = groups[groups.length - 1];
-    if (last && note.start - last[last.length - 1].start <= MELODY_ONSET_GAP) last.push(note);
-    else groups.push([note]);
-  }
-
-  const salience = (n) => {
-    const velocity = Math.min(1, Math.max(0, n.velocity));
-    const register = Math.min(1, Math.max(0, (n.midi - 40) / 48));
-    const sustain = Math.min(1.2, Math.max(0, n.end - n.start)) / 1.2;
-    return 0.8 * velocity + 0.9 * register + 0.1 * sustain;
-  };
-  const scores = groups.map((g) => g.map(salience));
-  let accumulated = scores[0];
-  const back = [];
-
-  for (let g = 1; g < groups.length; g++) {
-    const previous = groups[g - 1];
-    const current = groups[g];
-    const next = new Array(current.length).fill(-Infinity);
-    const pointers = new Array(current.length).fill(0);
-    for (let c = 0; c < current.length; c++) {
-      for (let p = 0; p < previous.length; p++) {
-        const step = Math.abs(current[c].midi - previous[p].midi);
-        const transition = 0.015 * Math.min(step, 12) + (step > 12 ? 0.1 : 0);
-        const value = accumulated[p] + scores[g][c] - transition;
-        if (value > next[c]) {
-          next[c] = value;
-          pointers[c] = p;
-        }
-      }
-    }
-    accumulated = next;
-    back.push(pointers);
-  }
-
-  let chosen = 0;
-  for (let i = 1; i < accumulated.length; i++) {
-    if (accumulated[i] > accumulated[chosen]) chosen = i;
-  }
-  const picks = new Array(groups.length).fill(0);
-  picks[groups.length - 1] = chosen;
-  for (let g = groups.length - 1; g > 0; g--) {
-    chosen = back[g - 1][chosen];
-    picks[g - 1] = chosen;
-  }
-
-  const line = [];
-  for (let g = 0; g < groups.length; g++) {
-    const note = { ...groups[g][picks[g]] };
-    if (g + 1 < groups.length) {
-      const nextOnset = groups[g + 1][0].start;
-      note.end = Math.min(note.end, Math.max(note.start + 0.01, nextOnset));
-    }
-    if (note.end > note.start) line.push(note);
-  }
-  return line;
 }
 
 // ---------------------------------------------------------------- renderer

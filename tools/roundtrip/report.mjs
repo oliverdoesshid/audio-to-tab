@@ -90,6 +90,66 @@ export function buildMarkdown(report) {
     + `${milliseconds(report.totals.onset.median)} |`);
   lines.push("");
 
+  if (report.melody) {
+    lines.push("## Melody mode");
+    lines.push("");
+    lines.push("The dense-mix clips carry an explicit melody annotation. The melody extractor receives "
+      + "the detected note events and returns one note per attack; these figures score that "
+      + "selection against the annotated tune, not the final tab layout. Tune precision counts "
+      + "selected notes that are not the annotated melody as false positives. The two accompaniment "
+      + `drop columns use the strict ±${strictMs} ms window: one is end-to-end, the other conditions on `
+      + "accompaniment notes the detector reported.");
+    lines.push("");
+    lines.push(`*Tune detected* is how many annotated melody notes the full-mix detector reported inside the strict ±${strictMs} ms window; *selected / detected* is the extractor's recall among those notes, shown as — when the detector supplied none. End-to-end tune recall, by contrast, uses all scripted melody notes.`);
+    lines.push("");
+    lines.push(`| Clip type | Clips | Melody notes | Tune detected | Selected / detected | Selected | Tune TP | Tune FP | Tune FN | `
+      + `Tune precision ±${strictMs} ms | Tune recall ±${strictMs} ms | Accompaniment notes | Accompaniment detected | Kept | Dropped / detected | Dropped / scripted |`);
+    lines.push("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
+    for (const type of report.melody.byType) {
+      lines.push(`| ${type.label} | ${type.clips} | ${type.truth} | ${type.available} | `
+        + `${percent(type.selectionRecall)} | ${type.selected} | ${type.truePositives} | ${type.falsePositives} | `
+        + `${type.falseNegatives} | ${percent(type.precision)} | ${percent(type.recall)} | `
+        + `${type.accompanimentTruth} | ${type.accompanimentAvailable} | ${type.accompanimentKept} | `
+        + `${percent(type.accompanimentDroppedOfDetected)} | ${percent(type.accompanimentDropped)} |`);
+    }
+    const melodyTotals = report.melody.totals;
+    lines.push(`| **All melody clips** | ${melodyTotals.clips} | ${melodyTotals.truth} | ${melodyTotals.available} | `
+      + `${percent(melodyTotals.selectionRecall)} | ${melodyTotals.selected} | ${melodyTotals.truePositives} | `
+      + `${melodyTotals.falsePositives} | ${melodyTotals.falseNegatives} | ${percent(melodyTotals.precision)} | `
+      + `${percent(melodyTotals.recall)} | ${melodyTotals.accompanimentTruth} | ${melodyTotals.accompanimentAvailable} | `
+      + `${melodyTotals.accompanimentKept} | ${percent(melodyTotals.accompanimentDroppedOfDetected)} | `
+      + `${percent(melodyTotals.accompanimentDropped)} |`);
+    lines.push("");
+    lines.push("| Clip | Melody notes | Tune detected | Selected / detected | Selected | Tune TP | Tune FP | Tune FN | Precision | Recall | Accompaniment notes | Accompaniment detected | Kept | Dropped / detected | Dropped / scripted |");
+    lines.push("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
+    for (const clip of report.clips.filter((entry) => entry.melody)) {
+      const melody = clip.melody;
+      lines.push(`| ${clip.id} | ${melody.truth} | ${melody.available} | ${percent(melody.selectionRecall)} | `
+        + `${melody.selected} | ${melody.truePositives} | ${melody.falsePositives} | ${melody.falseNegatives} | `
+        + `${percent(melody.precision)} | ${percent(melody.recall)} | ${melody.accompanimentTruth} | `
+        + `${melody.accompanimentAvailable} | ${melody.accompanimentKept} | `
+        + `${percent(melody.accompanimentDroppedOfDetected)} | ${percent(melody.accompanimentDropped)} |`);
+    }
+    lines.push("");
+    lines.push("A high tune recall with a high dropped rate means the extractor found the melody without "
+      + "keeping the accompaniment. A low tune precision means the selected line still contains "
+      + "notes that are not the annotated tune; a low selected/detected rate means the extractor "
+      + "left detected melody notes behind.");
+    lines.push("");
+
+    if (report.melody.examples.length > 0) {
+      lines.push("### Melody-mode examples");
+      lines.push("");
+      lines.push("| Clip | Kind | Note | Time |");
+      lines.push("| --- | --- | --- | ---: |");
+      for (const example of report.melody.examples) {
+        lines.push(`| ${example.clip} | ${example.kind} | ${midiName(example.midi)} (MIDI ${example.midi}) | `
+          + `${example.start.toFixed(2)} s |`);
+      }
+      lines.push("");
+    }
+  }
+
   lines.push("## Error anatomy");
   lines.push("");
   lines.push(`| Clip type | Missed at ±${strictMs} ms | Same pitch ${strictMs}–${looseMs} ms away | `
@@ -173,8 +233,9 @@ export function buildMarkdown(report) {
   lines.push("  pessimistic. Recall is the more transferable number; precision is closer to a floor.");
   lines.push(`- The report covers ${report.totals.clips} clips and ${report.totals.truth} scripted notes `
     + `(${noteRange} per type). These are point estimates. A 100% figure is not a guarantee for new material.`);
-  lines.push("- It measures note detection only. String/fret assignment, tab layout, chord names and");
-  lines.push("  playback are downstream and scored separately (or not at all).");
+  lines.push("- It measures note detection and, for the dense-mix clips, melody selection and");
+  lines.push("  accompaniment retention. String/fret assignment, tab layout, chord names and playback are");
+  lines.push("  downstream and scored separately (or not at all).");
   lines.push("- The synth is polyphonic and lets notes ring, so chords and arpeggios do overlap;");
   lines.push("  but it has no bends, slides, palm mutes or picking dynamics.");
   lines.push("- The JavaScript synth has never been diffed sample-for-sample against the Swift");

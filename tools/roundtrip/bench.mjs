@@ -34,8 +34,9 @@ import {
   decodeNotes,
   modelFrameCount,
 } from "../golden/decode-mirror.mjs";
+import { extractMelody } from "../melody-mirror.mjs";
 import { CLIPS, CLIP_TYPES, OPEN } from "./clips.mjs";
-import { rates, score, statistics } from "./metrics.mjs";
+import { rates, score, scoreMelody, statistics } from "./metrics.mjs";
 import { buildMarkdown } from "./report.mjs";
 import {
   MODEL_SAMPLE_RATE,
@@ -54,6 +55,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const NOTE_OUTPUT = "StatefulPartitionedCall:1";
 const ONSET_OUTPUT = "StatefulPartitionedCall:2";
 const DEFAULT_TOLERANCE = 0.05;
+const MAX_FRET = 17;
 
 const percent = (value) => (Number.isFinite(value) ? `${(value * 100).toFixed(1)}%` : "—");
 
@@ -180,6 +182,21 @@ function validateClips() {
   check("high-register leads start at B4 or above",
     Math.min(...high.map((note) => note.midi)) >= 71,
     `bottom ${Math.min(...high.map((note) => note.midi))}`);
+
+  const dense = CLIPS.filter((entry) => entry.type === "dense-mix");
+  check("dense-mix clips expose an explicit melody line",
+    dense.length >= 3 && dense.every((entry) => entry.melody?.length > 0 && entry.accompaniment?.length > 0),
+    `${dense.length} clips`);
+  check("dense-mix melody is a disjoint part of the full mix",
+    dense.every((entry) => entry.melody.length + entry.accompaniment.length === entry.notes.length
+      && entry.melody.every((melodyNote) => entry.notes.includes(melodyNote)
+        && !entry.accompaniment.includes(melodyNote))
+      && entry.accompaniment.every((note) => entry.notes.includes(note))),
+    dense.map((entry) => `${entry.id}: ${entry.melody.length}/${entry.notes.length}`).join(", "));
+  check("dense-mix melody stays above the accompaniment it overlaps",
+    dense.every((entry) => entry.melody.every((melodyNote) => entry.accompaniment
+      .filter((note) => note.start < melodyNote.end && note.end > melodyNote.start)
+      .every((note) => note.midi < melodyNote.midi))));
 }
 
 function validateScoring() {
@@ -209,6 +226,76 @@ function validateScoring() {
   check("scorer counts a doubled detection as a same-pitch extra",
     doubled.truePositives === 1 && doubled.extras.samePitch === 1 && doubled.precision === 0.5,
     `${doubled.truePositives} TP, ${doubled.extras.samePitch} same-pitch extras`);
+
+  const melodyTruth = [
+    { midi: 64, start: 1.0, end: 1.2 },
+    { midi: 67, start: 2.0, end: 2.2 },
+  ];
+  const accompaniment = [
+    { midi: 40, start: 1.0, end: 1.4 },
+    { midi: 43, start: 2.0, end: 2.4 },
+  ];
+  const selected = [
+    { midi: 64, start: 1.005, end: 1.2 },
+    { midi: 40, start: 1.0, end: 1.4 },
+    { midi: 67, start: 2.01, end: 2.2 },
+  ];
+  const detectedWithAccompaniment = [...selected, accompaniment[1]];
+  const melodyScore = scoreMelody(
+    melodyTruth,
+    accompaniment,
+    selected,
+    DEFAULT_TOLERANCE,
+    0.1,
+    detectedWithAccompaniment,
+  );
+  check("melody scorer separates tune hits from kept accompaniment",
+    melodyScore.truePositives === 2 && melodyScore.falsePositives === 1
+      && melodyScore.falseNegatives === 0 && melodyScore.recall === 1
+      && Math.abs(melodyScore.precision - 2 / 3) < 1e-9
+      && melodyScore.available === 2 && melodyScore.selectionRecall === 1
+      && melodyScore.missedUpstream === 0
+      && melodyScore.accompanimentTruth === 2 && melodyScore.accompanimentAvailable === 2
+      && melodyScore.accompanimentKept === 1
+      && melodyScore.accompanimentDropped === 0.5
+      && melodyScore.accompanimentDroppedOfDetected === 0.5,
+    `${melodyScore.truePositives} tune, ${melodyScore.accompanimentKept}/${melodyScore.accompanimentTruth} accompaniment kept`);
+
+  const partial = scoreMelody(
+    melodyTruth,
+    accompaniment,
+    selected.slice(0, 2),
+    DEFAULT_TOLERANCE,
+    0.1,
+    selected.slice(0, 2),
+  );
+  check("melody scorer separates upstream misses from selection misses",
+    partial.available === 1 && partial.selectionRecall === 1
+      && partial.missedUpstream === 1 && partial.recall === 0.5
+      && partial.missedUpstreamNotes.length === 1 && partial.missedSelectionNotes.length === 0,
+    `${partial.available} detected, ${partial.selectionRecall} selected of detected`);
+
+  const selectionMiss = scoreMelody(
+    melodyTruth,
+    accompaniment,
+    selected.slice(0, 2),
+    DEFAULT_TOLERANCE,
+    0.1,
+    [selected[0], selected[2]],
+  );
+  check("melody scorer flags a detected tune note the extractor left behind",
+    selectionMiss.available === 2 && selectionMiss.truePositives === 1
+      && selectionMiss.selectionRecall === 0.5 && selectionMiss.missedUpstream === 0
+      && selectionMiss.missedSelectionNotes.length === 1
+      && selectionMiss.missedSelectionNotes[0].midi === 67,
+    `${selectionMiss.available} detected, ${selectionMiss.truePositives} selected`);
+
+  const nothingDetected = scoreMelody(melodyTruth, accompaniment, [], DEFAULT_TOLERANCE, 0.1, []);
+  check("melody scorer leaves selection recall undefined with no detected tune",
+    nothingDetected.available === 0 && nothingDetected.selectionRecall === null
+      && nothingDetected.missedUpstream === 2
+      && nothingDetected.missedUpstreamNotes.length === 2,
+    `${nothingDetected.available} detected, recall ${nothingDetected.selectionRecall}`);
 }
 
 function validateReportScope() {
@@ -266,6 +353,46 @@ function validateReportScope() {
       extras,
       onset,
     },
+    melody: {
+      byType: [{
+        ...type,
+        clips: 1,
+        truth: 8,
+        selected: 8,
+        available: 7,
+        selectionRecall: 1,
+        missedUpstream: 1,
+        truePositives: 7,
+        falsePositives: 1,
+        falseNegatives: 1,
+        precision: 7 / 8,
+        recall: 7 / 8,
+        accompanimentTruth: 30,
+        accompanimentAvailable: 25,
+        accompanimentKept: 3,
+        accompanimentDropped: 0.9,
+        accompanimentDroppedOfDetected: 0.88,
+      }],
+      totals: {
+        clips: 1,
+        truth: 8,
+        selected: 8,
+        available: 7,
+        selectionRecall: 1,
+        missedUpstream: 1,
+        truePositives: 7,
+        falsePositives: 1,
+        falseNegatives: 1,
+        precision: 7 / 8,
+        recall: 7 / 8,
+        accompanimentTruth: 30,
+        accompanimentAvailable: 25,
+        accompanimentKept: 3,
+        accompanimentDropped: 0.9,
+        accompanimentDroppedOfDetected: 0.88,
+      },
+      examples: [{ clip: "dense-mix/example", kind: "kept non-tune", midi: 40, start: 1 }],
+    },
     clips: [],
     examples: [],
   };
@@ -280,6 +407,13 @@ function validateReportScope() {
       && !markdown.includes("18 clips")
       && !markdown.includes("two per type"),
     markdown.includes("18 clips") ? "leaked the full-run clip count" : "scope text follows the data");
+  check("melody report carries tune and accompaniment rates",
+    markdown.includes("## Melody mode")
+      && markdown.includes("87.5%")
+      && markdown.includes("88.0%")
+      && markdown.includes("90.0%")
+      && markdown.includes("kept non-tune"),
+    "tune 87.5%, accompaniment dropped 90.0%");
 }
 
 function validateSynth() {
@@ -356,9 +490,23 @@ function validateSynth() {
 
 // ------------------------------------------------------------------ scoring
 
+function accumulate(rows, initial) {
+  const totals = { ...initial, clips: rows.length };
+  const errors = [];
+  for (const row of rows) {
+    for (const key of Object.keys(initial)) {
+      if (key !== "extras") totals[key] += row[key];
+    }
+    if (totals.extras) {
+      for (const key of Object.keys(totals.extras)) totals.extras[key] += row.extras[key];
+    }
+    errors.push(...row.pairs.map((pair) => pair.error));
+  }
+  return { totals, errors };
+}
+
 function summarize(rows) {
-  const totals = {
-    clips: rows.length,
+  const { totals, errors } = accumulate(rows, {
     truth: 0,
     detected: 0,
     truePositives: 0,
@@ -370,24 +518,7 @@ function summarize(rows) {
     lateSamePitch: 0,
     absent: 0,
     extras: { samePitch: 0, octave: 0, noNearby: 0, otherPitch: 0 },
-  };
-  const errors = [];
-
-  for (const row of rows) {
-    totals.truth += row.truth;
-    totals.detected += row.detected;
-    totals.truePositives += row.truePositives;
-    totals.falsePositives += row.falsePositives;
-    totals.falseNegatives += row.falseNegatives;
-    totals.looseTruePositives += row.looseTruePositives;
-    totals.looseFalsePositives += row.looseFalsePositives;
-    totals.looseFalseNegatives += row.looseFalseNegatives;
-    totals.lateSamePitch += row.lateSamePitch;
-    totals.absent += row.absent;
-    for (const key of Object.keys(totals.extras)) totals.extras[key] += row.extras[key];
-    errors.push(...row.pairs.map((pair) => pair.error));
-  }
-
+  });
   const strict = rates(totals.truePositives, totals.falsePositives, totals.falseNegatives);
   const loose = rates(totals.looseTruePositives, totals.looseFalsePositives, totals.looseFalseNegatives);
   return {
@@ -396,6 +527,41 @@ function summarize(rows) {
     loosePrecision: loose.precision,
     looseRecall: loose.recall,
     looseF1: loose.f1,
+    onset: statistics(errors),
+  };
+}
+
+function summarizeMelody(rows) {
+  const { totals, errors } = accumulate(rows, {
+    truth: 0,
+    selected: 0,
+    truePositives: 0,
+    falsePositives: 0,
+    falseNegatives: 0,
+    looseTruePositives: 0,
+    looseFalsePositives: 0,
+    looseFalseNegatives: 0,
+    accompanimentTruth: 0,
+    accompanimentAvailable: 0,
+    accompanimentKept: 0,
+    available: 0,
+    missedUpstream: 0,
+  });
+  const strict = rates(totals.truePositives, totals.falsePositives, totals.falseNegatives);
+  const loose = rates(totals.looseTruePositives, totals.looseFalsePositives, totals.looseFalseNegatives);
+  return {
+    ...totals,
+    ...strict,
+    selectionRecall: totals.available === 0 ? null : totals.truePositives / totals.available,
+    loosePrecision: loose.precision,
+    looseRecall: loose.recall,
+    looseF1: loose.f1,
+    accompanimentDropped: totals.accompanimentTruth === 0
+      ? 0
+      : 1 - totals.accompanimentKept / totals.accompanimentTruth,
+    accompanimentDroppedOfDetected: totals.accompanimentAvailable === 0
+      ? null
+      : 1 - totals.accompanimentKept / totals.accompanimentAvailable,
     onset: statistics(errors),
   };
 }
@@ -522,17 +688,34 @@ for (const clip of clips) {
   const inference = await transcribe(session, modelAudio);
   const detected = decodeNotes(inference.frames, inference.onsets, inference.frameCount);
   const scored = score(clip.notes, detected, tolerance, looseTolerance);
+  const melody = clip.melody
+    ? scoreMelody(
+      clip.melody,
+      clip.accompaniment,
+      extractMelody(detected, MAX_FRET),
+      tolerance,
+      looseTolerance,
+      detected,
+    )
+    : null;
   const pitches = clip.notes.map((note) => note.midi);
   results.push({
     clip,
     modelAudio,
     range: { min: Math.min(...pitches), max: Math.max(...pitches) },
     ...scored,
+    melody,
   });
 
   console.log(
     `  ${clip.type}/${clip.id}: ${scored.truePositives}/${scored.truth} matched, `
-    + `${scored.falsePositives} extra, precision ${percent(scored.precision)}, recall ${percent(scored.recall)}`,
+    + `${scored.falsePositives} extra, precision ${percent(scored.precision)}, recall ${percent(scored.recall)}`
+    + (melody
+      ? `; melody ${melody.truePositives}/${melody.truth}, ${melody.available} detected, `
+        + `${percent(melody.selectionRecall)} of detected, ${percent(melody.precision)} precision; `
+        + `accompaniment ${percent(melody.accompanimentDropped)} dropped end-to-end, `
+        + `${percent(melody.accompanimentDroppedOfDetected)} of detected`
+      : ""),
   );
 }
 
@@ -554,6 +737,16 @@ const totals = {
   seconds: results.reduce((sum, result) => sum + result.modelAudio.length / MODEL_SAMPLE_RATE, 0),
 };
 
+const melodyByType = CLIP_TYPES
+  .map((type) => {
+    const rows = results.filter((result) => result.clip.type === type.id && result.melody).map((result) => result.melody);
+    return rows.length === 0 ? null : { ...type, ...summarizeMelody(rows) };
+  })
+  .filter(Boolean);
+const melodyTotals = melodyByType.length > 0
+  ? summarizeMelody(results.filter((result) => result.melody).map((result) => result.melody))
+  : null;
+
 const invariants = [];
 for (const result of results) {
   if (result.truePositives + result.falsePositives !== result.detected) {
@@ -568,6 +761,41 @@ for (const result of results) {
   }
   if (result.lateSamePitch + result.absent !== result.falseNegatives) {
     invariants.push(`${result.clip.id}: late + absent != FN`);
+  }
+  if (result.melody) {
+    const melody = result.melody;
+    if (melody.truePositives + melody.falsePositives !== melody.selected) {
+      invariants.push(`${result.clip.id}: melody TP + FP != selected`);
+    }
+    if (melody.truePositives + melody.falseNegatives !== melody.truth) {
+      invariants.push(`${result.clip.id}: melody TP + FN != truth`);
+    }
+    if (melody.available + melody.missedUpstream !== melody.truth) {
+      invariants.push(`${result.clip.id}: melody available + upstream misses != truth`);
+    }
+    if (melody.truePositives > melody.available) {
+      invariants.push(`${result.clip.id}: melody selected more notes than the detector made available`);
+    }
+    if (melody.selectionRecall !== null
+      && (melody.selectionRecall < 0 || melody.selectionRecall > 1)) {
+      invariants.push(`${result.clip.id}: melody selection recall outside [0, 1]`);
+    }
+    if (melody.missedUpstreamNotes.length + melody.missedSelectionNotes.length !== melody.falseNegatives) {
+      invariants.push(`${result.clip.id}: melody miss categories do not partition FN`);
+    }
+    if (melody.accompanimentKept > melody.accompanimentTruth) {
+      invariants.push(`${result.clip.id}: melody kept more accompaniment than was played`);
+    }
+    if (melody.accompanimentAvailable > melody.accompanimentTruth) {
+      invariants.push(`${result.clip.id}: melody detected more accompaniment than was played`);
+    }
+    if (melody.accompanimentKept > melody.accompanimentAvailable) {
+      invariants.push(`${result.clip.id}: melody kept more accompaniment than the detector offered`);
+    }
+    if (melody.accompanimentDroppedOfDetected !== null
+      && (melody.accompanimentDroppedOfDetected < 0 || melody.accompanimentDroppedOfDetected > 1)) {
+      invariants.push(`${result.clip.id}: melody accompaniment drop rate outside [0, 1]`);
+    }
   }
 }
 check("score invariants hold for every clip", invariants.length === 0, invariants.slice(0, 3).join("; "));
@@ -590,6 +818,19 @@ for (const result of results) {
   }
 }
 
+const melodyExamples = [];
+for (const result of results) {
+  if (!result.melody) continue;
+  const take = (notes, kind, limit = 2) => {
+    for (const note of notes.slice(0, limit)) {
+      melodyExamples.push({ clip: `${result.clip.type}/${result.clip.id}`, kind, midi: note.midi, start: note.start });
+    }
+  };
+  take(result.melody.missedUpstreamNotes, "not detected in ±50 ms");
+  take(result.melody.missedSelectionNotes, "selection miss");
+  take(result.melody.extra, "kept non-tune");
+}
+
 const canonical = !onlyType && tolerance === DEFAULT_TOLERANCE;
 const suffix = canonical || outProvided
   ? ""
@@ -610,6 +851,9 @@ const report = {
   selfTests: checks,
   byType,
   totals,
+  melody: melodyTotals
+    ? { byType: melodyByType, totals: melodyTotals, examples: melodyExamples }
+    : null,
   clips: results.map((result) => ({
     type: result.clip.type,
     id: result.clip.id,
@@ -633,6 +877,34 @@ const report = {
     extras: result.extras,
     missed: result.missed.map((note) => ({ midi: note.midi, start: note.start, end: note.end })),
     extra: result.extra.map((note) => ({ midi: note.midi, start: note.start, end: note.end })),
+    melody: result.melody
+      ? {
+        truth: result.melody.truth,
+        selected: result.melody.selected,
+        available: result.melody.available,
+        selectionRecall: result.melody.selectionRecall,
+        missedUpstream: result.melody.missedUpstream,
+        truePositives: result.melody.truePositives,
+        falsePositives: result.melody.falsePositives,
+        falseNegatives: result.melody.falseNegatives,
+        precision: result.melody.precision,
+        recall: result.melody.recall,
+        f1: result.melody.f1,
+        loosePrecision: result.melody.loosePrecision,
+        looseRecall: result.melody.looseRecall,
+        looseF1: result.melody.looseF1,
+        accompanimentTruth: result.melody.accompanimentTruth,
+        accompanimentAvailable: result.melody.accompanimentAvailable,
+        accompanimentKept: result.melody.accompanimentKept,
+        accompanimentDropped: result.melody.accompanimentDropped,
+        accompanimentDroppedOfDetected: result.melody.accompanimentDroppedOfDetected,
+        onset: result.melody.onset,
+        missed: result.melody.missed.map((note) => ({ midi: note.midi, start: note.start, end: note.end })),
+        missedUpstreamNotes: result.melody.missedUpstreamNotes.map((note) => ({ midi: note.midi, start: note.start, end: note.end })),
+        missedSelectionNotes: result.melody.missedSelectionNotes.map((note) => ({ midi: note.midi, start: note.start, end: note.end })),
+        extra: result.melody.extra.map((note) => ({ midi: note.midi, start: note.start, end: note.end })),
+      }
+      : null,
   })),
   examples,
 };
@@ -652,6 +924,15 @@ for (const type of byType) {
 console.log(`\nOverall: precision ${percent(totals.precision)}, recall ${percent(totals.recall)} `
   + `at ±${Math.round(tolerance * 1000)} ms; ${percent(totals.loosePrecision)} / ${percent(totals.looseRecall)} `
   + `at ±${Math.round(looseTolerance * 1000)} ms; ${totals.clips} clips (${totals.seconds.toFixed(1)} s audio) in ${elapsed.toFixed(1)} s.`);
+if (melodyTotals) {
+  console.log(`Melody mode: tune precision ${percent(melodyTotals.precision)}, recall ${percent(melodyTotals.recall)} `
+    + `(${melodyTotals.truePositives}/${melodyTotals.truth}); ${melodyTotals.available} detected, `
+    + `${percent(melodyTotals.selectionRecall)} selected of detected; accompaniment `
+    + `${percent(melodyTotals.accompanimentDropped)} dropped end-to-end `
+    + `(${melodyTotals.accompanimentKept}/${melodyTotals.accompanimentTruth} kept), `
+    + `${percent(melodyTotals.accompanimentDroppedOfDetected)} of detected dropped `
+    + `(${melodyTotals.accompanimentKept}/${melodyTotals.accompanimentAvailable} kept).`);
+}
 console.log(`Wrote ${markdownPath} and ${jsonPath}.`);
 console.log(`Onset error: median ${(totals.onset.median * 1000).toFixed(1)} ms, `
   + `mean |error| ${(totals.onset.meanAbs * 1000).toFixed(1)} ms, p90 ${(totals.onset.p90 * 1000).toFixed(1)} ms.`);

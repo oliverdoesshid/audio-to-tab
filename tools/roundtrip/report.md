@@ -4,21 +4,21 @@ Known tab → JavaScript port of `TabAudioRenderer` → 22.05 kHz mono → Basic
 
 **Proxy runtime:** the app's Swift renderer and Core ML path are not executed here; this bench renders with a JavaScript transliteration of the synth and runs Spotify's official ONNX export of the same weights.
 
-Generated 2026-12-05 23:44:27 UTC · model `nmp.onnx` (230,444 bytes, sha256 `2c3c1d144bfa61ad…`)
-Scope: all 9 types (18 clips) · matching ±50 ms (100 ms tolerant)
+Generated 2026-12-06 02:14:22 UTC · model `nmp.onnx` (230,444 bytes, sha256 `2c3c1d144bfa61ad…`)
+Scope: all 10 types (21 clips) · matching ±50 ms (100 ms tolerant)
 Command: `bun tools/roundtrip/bench.mjs <model>`
 
-**18 clips · 104.6 s of audio · 237 scripted notes · 278 detected**
+**21 clips · 117.8 s of audio · 359 scripted notes · 393 detected**
 
-At ±50 ms: **precision 70.5% · recall 82.7% · F1 76.1%**.
+At ±50 ms: **precision 72.5% · recall 79.4% · F1 75.8%**.
 
-At ±100 ms (timing-tolerant): **precision 75.2% · recall 88.2% · F1 81.2%**.
+At ±100 ms (timing-tolerant): **precision 76.1% · recall 83.3% · F1 79.5%**.
 
-Timing of the strictly matched notes: median absolute error 7.1 ms, 90th percentile 20.8 ms, bias -5.4 ms (negative = early).
+Timing of the strictly matched notes: median absolute error 7.1 ms, 90th percentile 23.0 ms, bias -5.3 ms (negative = early).
 
 Matching is one-to-one and nearest-first. 2 same-pitch pairs are closer than the strict window and 3 closer than the tolerant one, so a fast repeated pitch is inherently ambiguous; the tab's onset order is not consulted.
 
-A perfect score is still an estimate: the 95% Wilson lower bound is 86% for 24/24 and 84% for 20/20. With 15–47 scripted notes per type, treat the ranking as indicative, not precise.
+A perfect score is still an estimate: the 95% Wilson lower bound is 86% for 24/24 and 84% for 20/20. With 15–122 scripted notes per type, treat the ranking as indicative, not precise.
 
 ## By clip type
 
@@ -32,8 +32,47 @@ A perfect score is still an estimate: the 95% Wilson lower bound is 86% for 24/2
 | Arpeggios | 2 | 20 | 17 | 12 | 3 | 58.6% | 85.0% | 58.6% | 85.0% | 5.5 ms |
 | High-register leads | 2 | 15 | 14 | 4 | 1 | 77.8% | 93.3% | 77.8% | 93.3% | 5.3 ms |
 | Bass plus chords or melody | 2 | 25 | 24 | 10 | 1 | 70.6% | 96.0% | 70.6% | 96.0% | 6.4 ms |
+| Dense mixes with a melody | 3 | 122 | 89 | 26 | 33 | 77.4% | 73.0% | 78.3% | 73.8% | 7.0 ms |
 | Barre/full chords | 2 | 33 | 21 | 10 | 12 | 67.7% | 63.6% | 83.9% | 78.8% | 7.7 ms |
-| **All clips** | 18 | 237 | 196 | 82 | 41 | 70.5% | 82.7% | 75.2% | 88.2% | 7.1 ms |
+| **All clips** | 21 | 359 | 285 | 108 | 74 | 72.5% | 79.4% | 76.1% | 83.3% | 7.1 ms |
+
+## Melody mode
+
+The dense-mix clips carry an explicit melody annotation. The melody extractor receives the detected note events and returns one note per attack; these figures score that selection against the annotated tune, not the final tab layout. Tune precision counts selected notes that are not the annotated melody as false positives. The two accompaniment drop columns use the strict ±50 ms window: one is end-to-end, the other conditions on accompaniment notes the detector reported.
+
+*Tune detected* is how many annotated melody notes the full-mix detector reported inside the strict ±50 ms window; *selected / detected* is the extractor's recall among those notes, shown as — when the detector supplied none. End-to-end tune recall, by contrast, uses all scripted melody notes.
+
+| Clip type | Clips | Melody notes | Tune detected | Selected / detected | Selected | Tune TP | Tune FP | Tune FN | Tune precision ±50 ms | Tune recall ±50 ms | Accompaniment notes | Accompaniment detected | Kept | Dropped / detected | Dropped / scripted |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dense mixes with a melody | 3 | 22 | 11 | 81.8% | 48 | 9 | 39 | 13 | 18.8% | 40.9% | 100 | 78 | 21 | 73.1% | 79.0% |
+| **All melody clips** | 3 | 22 | 11 | 81.8% | 48 | 9 | 39 | 13 | 18.8% | 40.9% | 100 | 78 | 21 | 73.1% | 79.0% |
+
+| Clip | Melody notes | Tune detected | Selected / detected | Selected | Tune TP | Tune FP | Tune FN | Precision | Recall | Accompaniment notes | Accompaniment detected | Kept | Dropped / detected | Dropped / scripted |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| bass-chord-tune | 8 | 5 | 60.0% | 17 | 3 | 14 | 5 | 17.6% | 37.5% | 36 | 32 | 7 | 78.1% | 80.6% |
+| pedal-chord-tune | 8 | 2 | 100.0% | 19 | 2 | 17 | 6 | 10.5% | 25.0% | 40 | 28 | 10 | 64.3% | 75.0% |
+| strummed-tune | 6 | 4 | 100.0% | 12 | 4 | 8 | 2 | 33.3% | 66.7% | 24 | 18 | 4 | 77.8% | 83.3% |
+
+A high tune recall with a high dropped rate means the extractor found the melody without keeping the accompaniment. A low tune precision means the selected line still contains notes that are not the annotated tune; a low selected/detected rate means the extractor left detected melody notes behind.
+
+### Melody-mode examples
+
+| Clip | Kind | Note | Time |
+| --- | --- | --- | ---: |
+| dense-mix/bass-chord-tune | not detected in ±50 ms | E4 (MIDI 64) | 0.58 s |
+| dense-mix/bass-chord-tune | not detected in ±50 ms | B4 (MIDI 71) | 1.63 s |
+| dense-mix/bass-chord-tune | selection miss | A4 (MIDI 69) | 1.28 s |
+| dense-mix/bass-chord-tune | selection miss | A4 (MIDI 69) | 1.98 s |
+| dense-mix/bass-chord-tune | kept non-tune | E4 (MIDI 64) | 0.42 s |
+| dense-mix/bass-chord-tune | kept non-tune | C4 (MIDI 60) | 0.78 s |
+| dense-mix/pedal-chord-tune | not detected in ±50 ms | B4 (MIDI 71) | 0.60 s |
+| dense-mix/pedal-chord-tune | not detected in ±50 ms | D5 (MIDI 74) | 1.24 s |
+| dense-mix/pedal-chord-tune | kept non-tune | G#3 (MIDI 56) | 0.43 s |
+| dense-mix/pedal-chord-tune | kept non-tune | G3 (MIDI 55) | 0.74 s |
+| dense-mix/strummed-tune | not detected in ±50 ms | G4 (MIDI 67) | 0.93 s |
+| dense-mix/strummed-tune | not detected in ±50 ms | B4 (MIDI 71) | 1.63 s |
+| dense-mix/strummed-tune | kept non-tune | D4 (MIDI 62) | 0.41 s |
+| dense-mix/strummed-tune | kept non-tune | G3 (MIDI 55) | 0.77 s |
 
 ## Error anatomy
 
@@ -47,8 +86,9 @@ A perfect score is still an estimate: the 95% Wilson lower bound is 86% for 24/2
 | Arpeggios | 3 | 0 | 3 | 12 | 0 | 7 | 4 | 1 |
 | High-register leads | 1 | 0 | 1 | 4 | 0 | 1 | 0 | 3 |
 | Bass plus chords or melody | 1 | 0 | 1 | 10 | 0 | 6 | 1 | 3 |
+| Dense mixes with a melody | 33 | 1 | 32 | 26 | 10 | 9 | 3 | 4 |
 | Barre/full chords | 12 | 5 | 7 | 10 | 5 | 0 | 5 | 0 |
-| **All clips** | 41 | 13 | 28 | 82 | 16 | 27 | 19 | 20 |
+| **All clips** | 74 | 14 | 60 | 108 | 26 | 36 | 22 | 24 |
 
 A *late* miss is a scripted note missed at the strict window whose pitch was detected inside the tolerant one — most often a strummed chord reported as one onset. The last four columns partition the extra notes: a pitch the tab also plays within 150 ms, an octave from a nearby scripted note, no scripted note of any pitch within 150 ms, or another interval.
 
@@ -72,6 +112,9 @@ A *late* miss is a scripted note missed at the strict window whose pitch was det
 | b-and-e | high-register | B4–A5 | 8 | 9 | 7 | 2 | 1 | 77.8% | 87.5% | 4.1 ms |
 | bass-and-chords | mixed | E2–G4 | 13 | 16 | 12 | 4 | 1 | 75.0% | 92.3% | 9.8 ms |
 | bass-and-melody | mixed | E2–D4 | 12 | 18 | 12 | 6 | 0 | 66.7% | 100.0% | 4.4 ms |
+| bass-chord-tune | dense-mix | E2–B4 | 44 | 47 | 37 | 10 | 7 | 78.7% | 84.1% | 6.3 ms |
+| pedal-chord-tune | dense-mix | E2–D5 | 48 | 41 | 30 | 11 | 18 | 73.2% | 62.5% | 8.4 ms |
+| strummed-tune | dense-mix | G2–B4 | 30 | 27 | 22 | 5 | 8 | 81.5% | 73.3% | 6.7 ms |
 | f-bm-g | full-chords | F2–G4 | 17 | 17 | 10 | 7 | 7 | 58.8% | 58.8% | 10.4 ms |
 | g-c-d-barre | full-chords | G2–A4 | 16 | 14 | 11 | 3 | 5 | 78.6% | 68.8% | 7.7 ms |
 
@@ -139,13 +182,14 @@ Representative first misses and extras; the complete lists are in `report.json`.
   detection is therefore easier than on a phone recording, but the excitation is brighter
   and more harmonically dense than a real pluck, which probably makes the extra-note rate
   pessimistic. Recall is the more transferable number; precision is closer to a floor.
-- The report covers 18 clips and 237 scripted notes (15–47 per type). These are point estimates. A 100% figure is not a guarantee for new material.
-- It measures note detection only. String/fret assignment, tab layout, chord names and
-  playback are downstream and scored separately (or not at all).
+- The report covers 21 clips and 359 scripted notes (15–122 per type). These are point estimates. A 100% figure is not a guarantee for new material.
+- It measures note detection and, for the dense-mix clips, melody selection and
+  accompaniment retention. String/fret assignment, tab layout, chord names and playback are
+  downstream and scored separately (or not at all).
 - The synth is polyphonic and lets notes ring, so chords and arpeggios do overlap;
   but it has no bends, slides, palm mutes or picking dynamics.
 - The JavaScript synth has never been diffed sample-for-sample against the Swift
   renderer — there is no Swift toolchain on this host. `--self-test` checks the port's
   tuning at E2, A4 and E6, its determinism, its soft clip and the decimator.
 
-Self-test: 24/24 checks passed.
+Self-test: 32/32 checks passed.

@@ -24,6 +24,7 @@ export const CLIP_TYPES = [
   { id: "arpeggios", label: "Arpeggios" },
   { id: "high-register", label: "High-register leads" },
   { id: "mixed", label: "Bass plus chords or melody" },
+  { id: "dense-mix", label: "Dense mixes with a melody" },
   { id: "full-chords", label: "Barre/full chords" },
 ];
 
@@ -49,6 +50,15 @@ function strum(start, frets, { duration = 1.5, spread = 0.02, velocity = 0.8 } =
 function clip(type, id, summary, notes, tail = 1.0) {
   if (!TYPE[type]) throw new Error(`unknown clip type ${type}`);
   return { type, id, summary, notes, duration: Math.max(...notes.map((n) => n.end)) + tail };
+}
+
+/** A dense mix with an explicit top-line melody and the rest marked accompaniment. */
+function denseClip(id, summary, melody, accompaniment, tail = 1.3) {
+  return {
+    ...clip("dense-mix", id, summary, [...melody, ...accompaniment], tail),
+    melody,
+    accompaniment,
+  };
 }
 
 // ------------------------------------------------------------------- clips
@@ -175,6 +185,77 @@ const mixed = [
   ], 1.2),
 ];
 
+const denseMixes = [
+  denseClip(
+    "bass-chord-tune",
+    "Open E-minor, A-minor, C and G shapes under a high melody",
+    [
+      note(HIGH_E, 0, 0.58, 0.30), // E4
+      note(HIGH_E, 3, 0.93, 0.30), // G4
+      note(HIGH_E, 5, 1.28, 0.30), // A4
+      note(HIGH_E, 7, 1.63, 0.30), // B4
+      note(HIGH_E, 5, 1.98, 0.30), // A4
+      note(HIGH_E, 3, 2.33, 0.30), // G4
+      note(HIGH_E, 0, 2.68, 0.30), // E4
+      note(HIGH_E, 3, 3.03, 0.35), // G4
+    ],
+    [
+      ...strum(0.40, [0, 2, 2, 0, 0, null], { duration: 0.5, spread: 0.01, velocity: 0.65 }),
+      ...strum(0.75, [null, 0, 2, 2, 1, null], { duration: 0.5, spread: 0.01, velocity: 0.65 }),
+      ...strum(1.10, [null, 3, 2, 0, 1, null], { duration: 0.5, spread: 0.01, velocity: 0.65 }),
+      ...strum(1.45, [3, 2, 0, 0, 0, null], { duration: 0.5, spread: 0.01, velocity: 0.65 }),
+      ...strum(1.80, [null, 0, 2, 2, 1, null], { duration: 0.5, spread: 0.01, velocity: 0.65 }),
+      ...strum(2.15, [null, 3, 2, 0, 1, null], { duration: 0.5, spread: 0.01, velocity: 0.65 }),
+      ...strum(2.50, [3, 2, 0, 0, 0, null], { duration: 0.5, spread: 0.01, velocity: 0.65 }),
+      ...strum(2.85, [0, 2, 2, 0, 0, null], { duration: 0.5, spread: 0.01, velocity: 0.65 }),
+    ],
+  ),
+  denseClip(
+    "pedal-chord-tune",
+    "Pedal E chord shapes with a moving top line",
+    [
+      note(HIGH_E, 7, 0.60, 0.24), // B4
+      note(HIGH_E, 8, 0.92, 0.24), // C5
+      note(HIGH_E, 10, 1.24, 0.24), // D5
+      note(HIGH_E, 8, 1.56, 0.24), // C5
+      note(HIGH_E, 7, 1.88, 0.24), // B4
+      note(HIGH_E, 5, 2.20, 0.24), // A4
+      note(HIGH_E, 3, 2.52, 0.24), // G4
+      note(HIGH_E, 0, 2.84, 0.3),  // E4
+    ],
+    [
+      ...strum(0.40, [0, 2, 2, 1, 0, null], { duration: 0.45, spread: 0.01, velocity: 0.6 }),
+      ...strum(0.72, [0, 2, 2, 0, 0, null], { duration: 0.45, spread: 0.01, velocity: 0.6 }),
+      ...strum(1.04, [0, 2, 2, 1, 0, null], { duration: 0.45, spread: 0.01, velocity: 0.6 }),
+      ...strum(1.36, [0, 2, 2, 0, 0, null], { duration: 0.45, spread: 0.01, velocity: 0.6 }),
+      ...strum(1.68, [0, 2, 2, 1, 0, null], { duration: 0.45, spread: 0.01, velocity: 0.6 }),
+      ...strum(2.00, [0, 2, 2, 0, 0, null], { duration: 0.45, spread: 0.01, velocity: 0.6 }),
+      ...strum(2.32, [0, 2, 2, 1, 0, null], { duration: 0.45, spread: 0.01, velocity: 0.6 }),
+      ...strum(2.64, [0, 2, 2, 0, 0, null], { duration: 0.45, spread: 0.01, velocity: 0.6 }),
+    ],
+  ),
+  denseClip(
+    "strummed-tune",
+    "Open G-C-D shapes with a melody on the unwound e string",
+    [
+      note(HIGH_E, 0, 0.58, 0.28), // E4
+      note(HIGH_E, 3, 0.93, 0.28), // G4
+      note(HIGH_E, 5, 1.28, 0.28), // A4
+      note(HIGH_E, 7, 1.63, 0.28), // B4
+      note(HIGH_E, 5, 1.98, 0.28), // A4
+      note(HIGH_E, 3, 2.33, 0.34), // G4
+    ],
+    [
+      ...strum(0.40, [3, 2, 0, 0, 0, null], { duration: 0.6, spread: 0.01, velocity: 0.6 }),
+      ...strum(0.75, [null, 3, 2, 0, 1, null], { duration: 0.6, spread: 0.01, velocity: 0.6 }),
+      ...strum(1.10, [null, null, 0, 2, 3, null], { duration: 0.6, spread: 0.01, velocity: 0.6 }),
+      ...strum(1.45, [3, 2, 0, 0, 0, null], { duration: 0.6, spread: 0.01, velocity: 0.6 }),
+      ...strum(1.80, [null, 3, 2, 0, 1, null], { duration: 0.6, spread: 0.01, velocity: 0.6 }),
+      ...strum(2.15, [null, null, 0, 2, 3, null], { duration: 0.6, spread: 0.01, velocity: 0.6 }),
+    ],
+  ),
+];
+
 const fullChords = [
   clip("full-chords", "f-bm-g", "F, Bm and G barre chords", [
     ...strum(0.4, [1, 3, 3, 2, 1, 1], { duration: 1.8 }),    // F
@@ -197,6 +278,7 @@ export const CLIPS = [
   ...arpeggios,
   ...highRegister,
   ...mixed,
+  ...denseMixes,
   ...fullChords,
 ];
 

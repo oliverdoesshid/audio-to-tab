@@ -205,6 +205,7 @@ Shared/
   ShareInbox.swift                     App Group hand-off, compiled into both targets
 Config/                                Info.plists and entitlements for both targets
 tools/validate.mjs                     runnable checks for the algorithm layer
+tools/melody-mirror.mjs                shared melody-extractor mirror
 tools/roundtrip/                       known-tab accuracy bench + generated report
 ```
 
@@ -259,8 +260,8 @@ reference are independent, so a wrong window, hop or frame offset shows up as a 
 diff. Needs `bun install` once: the only JavaScript dependency in the project is
 `onnxruntime-node`, used by the ONNX checks and the bench, never by the app.
 
-`bun tools/roundtrip/bench.mjs <path to nmp.onnx>` is the round-trip accuracy bench: 18
-short clips across nine types, rendered with a line-for-line JavaScript transliteration
+`bun tools/roundtrip/bench.mjs <path to nmp.onnx>` is the round-trip accuracy bench: 21
+short clips across ten types, rendered with a line-for-line JavaScript transliteration
 of `TabAudioRenderer` and scored against the tabs. It is a proxy for the shipped path —
 the JavaScript synth is not the Swift renderer, and inference uses the official ONNX
 export, not the Core ML model. The render is decimated to the model's 22.05 kHz mono and
@@ -268,16 +269,26 @@ a detection counts when the MIDI number matches and the onset is within 50 ms.
 
 | Matching window | Precision | Recall | F1 |
 | --- | ---: | ---: | ---: |
-| ±50 ms | 70.5% | 82.7% | 76.1% |
-| ±100 ms (timing-tolerant) | 75.2% | 88.2% | 81.2% |
+| ±50 ms | 72.5% | 79.4% | 75.8% |
+| ±100 ms (timing-tolerant) | 76.1% | 83.3% | 79.5% |
 
 Repeated notes and power chords were all detected (24/24 and 20/20; with samples this
 small the 95% Wilson lower bounds are 86% and 84%, not guarantees). Full barre chords
 are weakest (63.6% recall at ±50 ms, 78.8% at ±100 ms), and precision is held down by
-extra notes — 82 against 196 correct, of which 27 are octaves of a scripted note and 19
+extra notes — 108 against 285 correct, of which 36 are octaves of a scripted note and 22
 have no scripted note within 150 ms. `tools/roundtrip/report.md` breaks the numbers out
 by type and clip, separates late onsets from missing pitches, and shows representative
 failures; `report.json` carries every per-clip figure plus the timing-tolerant pass.
+
+The three `dense-mix` clips also carry an explicit melody annotation. Melody mode
+recovered 9 of 22 scripted tune notes at ±50 ms (40.9% recall, 18.8% precision). Of the
+78 accompaniment notes the detector reported, it dropped 73.1% (21 of 78 kept); against
+all 100 scripted accompaniment notes, 79.0% are absent from the selected line. The
+full-mix detector reported only 11 of the 22 tune notes inside ±50 ms; of those 11,
+melody mode selected 9 (81.8%). That split is the useful part: the selection step is
+doing most of its job on the notes it is given, but dense-mix detection is the larger
+bottleneck and the selected line still contains many non-tune notes from
+accompaniment-only attacks.
 Filtered runs write `report-<scope>-*.md` instead of replacing the canonical report.
 `--self-test` checks the catalogue, scorer and synth without the model; `--wav DIR`
 writes the 22.05 kHz audio the model heard. These are clean synthetic plucks, not phone
@@ -297,9 +308,9 @@ so the app stays network-free. Useful if you edit the project by hand.
 
 **What was not verified:** the app on a device. macOS CI now compiles both project
 variants, but the Swift has never been launched in a simulator or on a device, and no UI
-has ever been rendered. The melody extractor is mirrored in `tools/validate.mjs`, but
-that mirror is not the Swift implementation and the voice picker has not been seen on a
-screen. Every API call was checked against Apple's documented signatures (and the Core ML
+has ever been rendered. The melody extractor is mirrored in `tools/melody-mirror.mjs`,
+but that mirror is not the Swift implementation and the voice picker has not been seen on
+a screen. Every API call was checked against Apple's documented signatures (and the Core ML
 model's real I/O was read out of the bundled package); the first CI build then passed on
 both variants. A successful build is still not a device run. The checks above run a
 line-for-line JavaScript mirror of the algorithms, not the shipped Swift. The bench now

@@ -458,9 +458,17 @@ if (!cachedBlock.includes('isPreparing = false')) {
   fail('a cached prepare can leave the transport spinner on');
 }
 
-const validateSource = readFileSync('tools/validate.mjs', 'utf8');
-if (!validateSource.includes('const MELODY_ONSET_GAP = 0.025')) {
+const melodyMirrorSource = readFileSync('tools/melody-mirror.mjs', 'utf8');
+if (!melodyMirrorSource.includes('export const MELODY_ONSET_GAP = 0.025')) {
   fail('the melody mirror drifted from the Swift onset gap');
+}
+const validateSource = readFileSync('tools/validate.mjs', 'utf8');
+if (!validateSource.includes("from './melody-mirror.mjs'")) {
+  fail('the melody checks no longer use the shared mirror');
+}
+const benchSource = readFileSync('tools/roundtrip/bench.mjs', 'utf8');
+if (!benchSource.includes('scoreMelody') || !benchSource.includes('extractMelody')) {
+  fail('the round-trip bench does not score melody mode');
 }
 
 // ------------------------------------------------------ original playback
