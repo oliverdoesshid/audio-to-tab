@@ -38,8 +38,8 @@ microphone or song.mp3  ──▶  AAC/m4a or file, decoded to 22.05 kHz mono
   the current system highlighted while it plays.
 - **Hear the source as well as the cover.** The result transport switches between
   the rendered tab and the original recording; the same highlight follows either
-  clock, so a wrong note is easy to spot. Switching keeps the playhead and the
-  play/pause intent, including while a voice or fret rebuild is rendering.
+  clock, so a wrong note is easy to spot. Switching sources keeps the playhead and
+  play/pause intent; changing voice or fret range stops the tab at 0:00.
 - **Plays the cover** with a Karplus–Strong plucked-string synth, and can share the
   tab as plain text.
 
@@ -232,14 +232,15 @@ tools/roundtrip/                       known-tab accuracy bench + generated repo
   60 ms) counting as one onset, a single onset falling back to a sixteenth, and the
   same note landing four columns in at 0.125 s but two columns in at 0.25 s.
 - **Chord naming** — C, A, Cm7 and G7 from their pitch-class sets.
-- **Voice handoff** — returning to cached audio clears the preparing state, and a
-  render from an older voice cannot overwrite the current one.
+- **Voice handoff** — changing voice stops playback at 0:00, returning to cached
+  audio clears the preparing state, and a render from an older voice cannot
+  overwrite the current one. A completed prepare does not auto-resume.
 - **Original playback wiring** — the acquired audio carries its source URL, the
   result exposes a Tab/Original picker, and the highlight follows the active
   transport. A JS source-switch contract checks that Original is available while
-  the tab renders, Tab is gated on the current document's buffer, a rebuild parks
-  the clock and remembers whether it was playing, and a switch keeps both. The
-  AVFoundation path has not run here.
+  the tab renders, Tab is gated on the current document's buffer, a source switch
+  keeps its playhead, and a rebuilt voice hands over at 0:00 without play intent.
+  The AVFoundation path has not run here.
 - **Plucked-string tuning** — every note from E2 to E6 within 5 cents of equal
   temperament (measured worst case 0.3 cents). This check is why the synth uses an
   allpass fractional delay: linear interpolation detuned the upper frets by up to

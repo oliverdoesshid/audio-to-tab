@@ -13,10 +13,6 @@ final class TabPlayer {
     private(set) var isPlaying = false
     private(set) var currentTime: Double = 0
     private(set) var isPreparing = false
-    /// True when a render interrupted playback and should resume when it lands.
-    /// The source switch reads this so it can carry the play intent over to the
-    /// original file while the tab is silent.
-    private(set) var isAwaitingPlayback = false
     private(set) var duration: Double = 0
 
     private var engine: AVAudioEngine?
@@ -33,30 +29,17 @@ final class TabPlayer {
     /// Every prepare bumps this. A detached render that finishes after a newer
     /// request must not commit its audio or clear the newer request's spinner.
     private var prepareGeneration = 0
-    /// Stop and New bump this, so a prepare that was in flight cannot restore an
-    /// old playhead or start playing after the user has left the tab.
-    private var transportGeneration = 0
 
     // MARK: - Loading
 
-    /// Renders the tab once per distinct set of notes. Re-arranging the same
-    /// notes onto different strings keeps the existing audio.
+    /// Renders the tab once per distinct set of notes. A new document stops
+    /// playback at 0:00; re-arranging the same notes onto different strings
+    /// keeps the existing audio without resuming it.
     func prepare(notes: [ArrangedNote], duration: Double, documentID: UUID) async {
-        let resumeTime = currentTime
-        let wasPlaying = isPlaying || isAwaitingPlayback
         prepareGeneration &+= 1
         let generation = prepareGeneration
         stop()
-        isAwaitingPlayback = wasPlaying
-        let request = transportGeneration
         self.duration = min(duration, TabAudioRenderer.maximumDuration)
-
-        // Keep the visible clock where it was while the detached render runs.
-        // Nothing is audible, but the highlight and a switch to the original
-        // must not jump to 0:00. Stop/New still resets this because
-        // restorePlayback is invalidated by transportGeneration.
-        offset = min(max(0, resumeTime), self.duration)
-        currentTime = offset
 
         let key = cacheKey(for: notes)
         if key == loadedKey, audio != nil {
@@ -64,7 +47,6 @@ final class TabPlayer {
             // do. An older render will be discarded when it lands.
             isPreparing = false
             preparedDocumentID = documentID
-            restorePlayback(at: resumeTime, wasPlaying: wasPlaying, request: request)
             return
         }
 
@@ -79,7 +61,6 @@ final class TabPlayer {
         self.duration = min(rendered.duration, TabAudioRenderer.maximumDuration)
         loadedKey = key
         preparedDocumentID = documentID
-        restorePlayback(at: resumeTime, wasPlaying: wasPlaying, request: request)
     }
 
     /// Whether the loaded buffer belongs to this tab. This is what the source
@@ -98,23 +79,6 @@ final class TabPlayer {
             hasher.combine(note.velocity)
         }
         return hasher.finalize()
-    }
-
-    /// Puts the transport back where it was before a rebuild. A voice switch
-    /// should not drop the listener at 0:00, but Stop or New must win over an
-    /// older prepare that was still rendering.
-    private func restorePlayback(at time: Double, wasPlaying: Bool, request: Int) {
-        guard request == transportGeneration else {
-            isAwaitingPlayback = false
-            return
-        }
-        offset = min(max(0, time), duration)
-        currentTime = offset
-        if wasPlaying {
-            play()
-        } else {
-            isAwaitingPlayback = false
-        }
     }
 
     /// Copies `audio` from `frame` onwards into a fresh PCM buffer.
@@ -147,7 +111,6 @@ final class TabPlayer {
 
     private func play() {
         guard !isPreparing, let audio, !audio.samples.isEmpty, duration > 0 else { return }
-        isAwaitingPlayback = false
         guard ensureEngine(), let node else { return }
 
         let startTime = min(max(0, offset), max(0, duration - 0.05))
@@ -166,7 +129,6 @@ final class TabPlayer {
         node?.stop()
         offset = currentTime
         isPlaying = false
-        isAwaitingPlayback = false
         stopTicking()
     }
 
@@ -178,17 +140,14 @@ final class TabPlayer {
         node?.stop()
         stopTicking()
         isPlaying = false
-        isAwaitingPlayback = false
         offset = target
         currentTime = target
     }
 
     func stop() {
-        transportGeneration &+= 1
         node?.stop()
         stopTicking()
         isPlaying = false
-        isAwaitingPlayback = false
         offset = 0
         currentTime = 0
         startedAt = nil

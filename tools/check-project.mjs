@@ -429,12 +429,24 @@ if (!playerSource.includes('prepareGeneration')) fail('TabPlayer has no stale-re
 if (!playerSource.includes('generation == prepareGeneration')) {
   fail('TabPlayer can commit audio from an older prepare');
 }
-if (!playerSource.includes('transportGeneration')) fail('TabPlayer has no stop/reset guard');
-if (!playerSource.includes('request == transportGeneration')) {
-  fail('Stop or New can be overridden by an older prepare');
+if (playerSource.includes('isAwaitingPlayback') || playerSource.includes('restorePlayback')) {
+  fail('TabPlayer still restores a playhead or auto-resumes after a rebuild');
 }
-const cachedStart = playerSource.indexOf('if key == loadedKey, audio != nil {');
-const cachedBlock = cachedStart < 0 ? '' : playerSource.slice(cachedStart, cachedStart + 240);
+const prepareBody = bodyOf(playerSource, 'prepare');
+const stopIndex = prepareBody.search(/^\s+stop\(\)$/m);
+const cachedStart = prepareBody.indexOf('if key == loadedKey, audio != nil {');
+if (stopIndex < 0 || cachedStart < 0 || stopIndex > cachedStart) {
+  fail('a voice change does not stop playback at zero before the cached path');
+}
+if (/\bplay\(\)|\btoggle\(\)/.test(prepareBody)) {
+  fail('TabPlayer.prepare can auto-resume after a rebuild');
+}
+const stopBody = bodyOf(playerSource, 'stop');
+if (!stopBody.includes('currentTime = 0') || !stopBody.includes('offset = 0')) {
+  fail('TabPlayer.stop does not reset the playhead to zero');
+}
+const cachedReturn = cachedStart < 0 ? -1 : prepareBody.indexOf('return', cachedStart);
+const cachedBlock = cachedStart < 0 || cachedReturn < 0 ? '' : prepareBody.slice(cachedStart, cachedReturn);
 if (!cachedBlock.includes('isPreparing = false')) {
   fail('a cached prepare can leave the transport spinner on');
 }
@@ -516,11 +528,8 @@ if (!togglePlaybackBody.includes('guard originalPlayer.isReady')) {
 if (!playerSource.includes('guard !isPreparing, let audio')) {
   fail('TabPlayer can play while a render is in flight');
 }
-if (!playerSource.includes('isAwaitingPlayback')) {
-  fail('TabPlayer forgets that a render interrupted playback');
-}
-if (!modelSource.includes('player.isPlaying || player.isAwaitingPlayback')) {
-  fail('a source switch cannot carry play intent across a rebuild');
+if (modelSource.includes('isAwaitingPlayback')) {
+  fail('AppModel still carries play intent across a rebuild');
 }
 if (!resultSource.includes('PlaybackMode.allCases')) {
   fail('the result screen has no Tab/Original picker');

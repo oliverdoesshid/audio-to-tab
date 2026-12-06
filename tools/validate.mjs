@@ -720,11 +720,11 @@ for (const midi of [40, 52, 57, 64, 69, 76, 83, 88]) {
   check(`midi ${midi} within 5 cents`, Math.abs(cents) < 5, `${cents.toFixed(2)} cents (${measured.toFixed(2)} Hz)`);
 }
 
-// A small mirror of TabPlayer's generation gate: the cached path must clear the
-// spinner, and an older render must not land after a newer request.
+// A small mirror of TabPlayer's prepare contract: a voice change stops at zero,
+// the cached path must clear the spinner, and an older render must not land after
+// a newer request.
 function prepareGate() {
   let generation = 0;
-  let transport = 0;
   let loadedKey = null;
   let audio = null;
   let preparing = false;
@@ -735,18 +735,14 @@ function prepareGate() {
     get preparing() { return preparing; },
     get playing() { return playing; },
     get playhead() { return playhead; },
+    playAt(time) { playing = true; playhead = time; },
     async prepare(key, render) {
-      const resumeTime = playhead;
-      const wasPlaying = playing;
       generation += 1;
       const current = generation;
-      transport += 1;
-      const request = transport;
       playing = false;
       playhead = 0;
       if (key === loadedKey && audio !== null) {
         preparing = false;
-        if (request === transport) { playhead = resumeTime; playing = wasPlaying; }
         return;
       }
       preparing = true;
@@ -755,12 +751,6 @@ function prepareGate() {
       preparing = false;
       audio = rendered;
       loadedKey = key;
-      if (request === transport) { playhead = resumeTime; playing = wasPlaying; }
-    },
-    stop() {
-      transport += 1;
-      playing = false;
-      playhead = 0;
     },
   };
 }
@@ -769,21 +759,16 @@ function prepareGate() {
 // the tab synth renders, but Tab is unlocked only by a buffer for this document.
 function playbackSwitchGate() {
   let mode = 'tab';
-  const tab = { time: 0, playing: false, pending: false, preparing: false, prepared: true };
+  const tab = { time: 0, playing: false, preparing: false, prepared: true };
   const original = { time: 0, playing: false, ready: true };
   const active = () => (mode === 'tab' ? tab : original);
   return {
     get mode() { return mode; },
     get time() { return active().time; },
     get playing() { return active().playing; },
-    get wanted() { return mode === 'tab' ? (tab.playing || tab.pending) : original.playing; },
-    get canSwitch() {
-      return mode === 'tab' ? original.ready : (tab.prepared && !tab.preparing);
-    },
     setTab(time, playing) {
       tab.time = time;
       tab.playing = playing;
-      tab.pending = false;
       tab.prepared = true;
       tab.preparing = false;
     },
@@ -793,12 +778,11 @@ function playbackSwitchGate() {
       original.ready = ready;
     },
     markTabPreparing() { tab.preparing = true; },
-    markTabPrepared() { tab.preparing = false; tab.prepared = true; tab.pending = false; },
-    markTabRebuilt(time) {
-      tab.pending = tab.playing || tab.pending;
+    markTabPrepared() { tab.preparing = false; tab.prepared = true; },
+    markTabRebuilt() {
       tab.playing = false;
       tab.prepared = false;
-      tab.time = time;
+      tab.time = 0;
     },
     toggle() {
       if (mode === 'tab') {
@@ -814,9 +798,8 @@ function playbackSwitchGate() {
       if (next === 'original' && !original.ready) return false;
       if (next === 'tab' && (tab.preparing || !tab.prepared)) return false;
       const time = active().time;
-      const playing = mode === 'tab' ? (tab.playing || tab.pending) : original.playing;
+      const playing = active().playing;
       tab.playing = false;
-      tab.pending = false;
       original.playing = false;
       mode = next;
       active().time = time;
@@ -825,7 +808,6 @@ function playbackSwitchGate() {
     },
     stop() {
       tab.playing = false;
-      tab.pending = false;
       original.playing = false;
       tab.time = 0;
       original.time = 0;
@@ -842,13 +824,11 @@ console.log('\nPlayback source switch');
   check('switching back to a prepared tab keeps the position',
     gate.switchTo('tab') && gate.time === 4.25 && gate.playing);
 
-  gate.markTabRebuilt(4.25);
+  gate.markTabRebuilt();
   gate.markTabPreparing();
-  check('a rebuild keeps the parked tab clock', gate.time === 4.25);
-  check('a rebuild remembers the tab was playing', gate.wanted);
   check('playback cannot start a pending tab rebuild', !gate.toggle());
   check('Original is available while the tab renders', gate.switchTo('original'));
-  check('Original inherits the parked tab clock', gate.time === 4.25 && gate.playing);
+  check('a rebuild does not carry play intent to Original', gate.time === 0 && !gate.playing);
   check('Tab stays locked until the new buffer is ready', !gate.switchTo('tab'));
   gate.markTabPrepared();
   check('Tab unlocks when the current buffer is ready', gate.switchTo('tab'));
@@ -865,24 +845,32 @@ console.log('\nPlayer prepare handoff');
 {
   const player = prepareGate();
   await player.prepare('full', async () => 'full-audio');
+  player.playAt(3.5);
   let finishMelody;
   const melody = player.prepare('melody', () => new Promise((resolve) => { finishMelody = resolve; }));
+  check('a voice change stops playback at zero', !player.playing && player.playhead === 0);
   await player.prepare('full', async () => 'full-audio-2');
   check('returning to cached audio clears the spinner', player.preparing === false);
   finishMelody('melody-audio');
   await melody;
   check('a stale render cannot replace the cached voice', player.audio === 'full-audio', player.audio);
   check('a stale render leaves the spinner clear', player.preparing === false);
+  check('a stale render does not resume playback', !player.playing && player.playhead === 0);
 
-  const stopped = prepareGate();
-  await stopped.prepare('full', async () => 'full-audio');
-  let finishStopped;
-  const stoppedMelody = stopped.prepare('melody', () => new Promise((resolve) => { finishStopped = resolve; }));
-  stopped.stop();
-  finishStopped('melody-audio');
-  await stoppedMelody;
-  check('Stop invalidates an in-flight prepare', stopped.playing === false, String(stopped.playing));
-  check('Stop leaves the playhead at zero', stopped.playhead === 0, String(stopped.playhead));
+  const racing = prepareGate();
+  await racing.prepare('full', async () => 'full-audio');
+  let finishOlder;
+  let finishNewer;
+  const older = racing.prepare('melody', () => new Promise((resolve) => { finishOlder = resolve; }));
+  const newer = racing.prepare('melody', () => new Promise((resolve) => { finishNewer = resolve; }));
+  finishOlder('older-audio');
+  await older;
+  check('an older render resolving first leaves the newer spinner on', racing.preparing);
+  check('an older render resolving first keeps the current audio', racing.audio === 'full-audio', racing.audio);
+  finishNewer('newer-audio');
+  await newer;
+  check('the newer render commits its audio', racing.audio === 'newer-audio', racing.audio);
+  check('the newer render clears the spinner', !racing.preparing);
 }
 
 console.log('\n' + (failures.length === 0

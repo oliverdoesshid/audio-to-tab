@@ -49,12 +49,7 @@ final class AppModel {
     }
 
     var isPlaybackPlaying: Bool {
-        switch playbackMode {
-        case .tab:
-            return player.isPlaying || player.isAwaitingPlayback
-        case .original:
-            return originalPlayer.isPlaying
-        }
+        playbackMode == .original ? originalPlayer.isPlaying : player.isPlaying
     }
 
     var isPlaybackPreparing: Bool {
