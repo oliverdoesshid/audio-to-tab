@@ -1,6 +1,22 @@
 import Foundation
 import SwiftUI
 
+extension TabVoice {
+    var label: String {
+        switch self {
+        case .fullMix: return "Full mix"
+        case .melody: return "Melody"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .fullMix: return "The whole transcription, as arranged."
+        case .melody: return "Strongest top line per onset; accompaniment dropped."
+        }
+    }
+}
+
 struct ResultView: View {
     let document: TabDocument
     @Environment(AppModel.self) private var model

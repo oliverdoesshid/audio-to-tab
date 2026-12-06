@@ -359,7 +359,6 @@ if (!readFileSync('AudioToTab/Views/HomeView.swift', 'utf8').includes('model.try
 // The tab voice is a view over the decoder's note events, not a second model.
 // These checks keep the picker, the rebuild path and the extractor connected.
 const melodySource = readFileSync('AudioToTab/Tab/MelodyExtractor.swift', 'utf8');
-if (!melodySource.includes('enum TabVoice')) fail('MelodyExtractor.swift has no TabVoice');
 if (!melodySource.includes('static let onsetGap = 0.025')) {
   fail('melody onset gap drifted from its two-frame value');
 }
@@ -371,6 +370,7 @@ if (!melodySource.includes('fretboard.isPlayable')) {
 }
 
 const tabDocumentSource = readFileSync('AudioToTab/Tab/TabDocument.swift', 'utf8');
+if (!tabDocumentSource.includes('enum TabVoice')) fail('TabDocument.swift has no TabVoice');
 if (!tabDocumentSource.includes('var voice: TabVoice')) {
   fail('TabDocument does not record which voice it shows');
 }
@@ -380,19 +380,22 @@ if (!tabDocumentSource.includes('voice: TabVoice = .fullMix')) {
 if (!tabDocumentSource.includes('MelodyExtractor.melody')) {
   fail('TabDocumentBuilder never applies melody mode');
 }
+if (!tabDocumentSource.includes('onsetTolerance: MelodyExtractor.onsetGap')) {
+  fail('melody mode does not tighten the arranger chord window');
+}
 if (!tabDocumentSource.includes('voice: voice')) {
   fail('TabDocument does not keep the selected voice');
 }
 
 const arrangerSource = readFileSync('AudioToTab/Tab/TabArranger.swift', 'utf8');
-if (!arrangerSource.includes('defaultOnsetTolerance = TabRenderer.onsetMergeTolerance')) {
+if (!arrangerSource.includes('onsetTolerance: Double = TabRenderer.onsetMergeTolerance')) {
   fail('TabArranger no longer follows the renderer onset tolerance');
 }
 const rendererSource = readFileSync('AudioToTab/Tab/TabRenderer.swift', 'utf8');
 if (!rendererSource.includes('onsetMergeTolerance = 0.06')) {
   fail('TabRenderer lost its onset merge tolerance');
 }
-if (!arrangerSource.includes('var onsetTolerance: Double')) {
+if (!arrangerSource.includes('let onsetTolerance: Double')) {
   fail('TabArranger cannot take a mode-specific onset tolerance');
 }
 
@@ -434,7 +437,7 @@ if (playerSource.includes('isAwaitingPlayback') || playerSource.includes('restor
 }
 const prepareBody = bodyOf(playerSource, 'prepare');
 const stopIndex = prepareBody.search(/^\s+stop\(\)$/m);
-const cachedStart = prepareBody.indexOf('if key == loadedKey, audio != nil {');
+const cachedStart = prepareBody.indexOf('if let current = prepared, current.key == key {');
 if (stopIndex < 0 || cachedStart < 0 || stopIndex > cachedStart) {
   fail('a voice change does not stop playback at zero before the cached path');
 }
@@ -444,6 +447,10 @@ if (/\bplay\(\)|\btoggle\(\)/.test(prepareBody)) {
 const stopBody = bodyOf(playerSource, 'stop');
 if (!stopBody.includes('currentTime = 0') || !stopBody.includes('offset = 0')) {
   fail('TabPlayer.stop does not reset the playhead to zero');
+}
+const isPreparedBody = bodyOf(playerSource, 'isPrepared');
+if (!isPreparedBody.includes('prepared?.documentID == documentID')) {
+  fail('TabPlayer cannot reject a buffer prepared for another document');
 }
 const cachedReturn = cachedStart < 0 ? -1 : prepareBody.indexOf('return', cachedStart);
 const cachedBlock = cachedStart < 0 || cachedReturn < 0 ? '' : prepareBody.slice(cachedStart, cachedReturn);
@@ -525,7 +532,7 @@ if (!togglePlaybackBody.includes('guard isTabPrepared, !player.isPreparing')) {
 if (!togglePlaybackBody.includes('guard originalPlayer.isReady')) {
   fail('playback can start an unavailable original');
 }
-if (!playerSource.includes('guard !isPreparing, let audio')) {
+if (!playerSource.includes('guard !isPreparing, let audio = prepared?.audio')) {
   fail('TabPlayer can play while a render is in flight');
 }
 if (modelSource.includes('isAwaitingPlayback')) {

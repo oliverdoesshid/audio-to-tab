@@ -12,15 +12,13 @@ private let optionLimit = 96           // candidate voicings kept per onset
 /// Viterbi pass then picks the path through those candidates that keeps the hand
 /// near one position, avoids string jumps and open-string reaches.
 struct TabArranger {
+    let fretboard: Fretboard
     /// Default chord window, shared with the renderer. Melody mode passes a
     /// tighter tolerance so a fast line is not re-grouped into chords after the
     /// extractor has picked it.
-    static let defaultOnsetTolerance = TabRenderer.onsetMergeTolerance
+    let onsetTolerance: Double
 
-    var fretboard: Fretboard
-    var onsetTolerance: Double
-
-    init(fretboard: Fretboard, onsetTolerance: Double = TabArranger.defaultOnsetTolerance) {
+    init(fretboard: Fretboard, onsetTolerance: Double = TabRenderer.onsetMergeTolerance) {
         self.fretboard = fretboard
         self.onsetTolerance = onsetTolerance
     }

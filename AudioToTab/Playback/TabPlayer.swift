@@ -10,6 +10,12 @@ import Observation
 @MainActor
 @Observable
 final class TabPlayer {
+    private struct PreparedAudio {
+        let key: Int
+        let documentID: UUID
+        let audio: RenderedAudio
+    }
+
     private(set) var isPlaying = false
     private(set) var currentTime: Double = 0
     private(set) var isPreparing = false
@@ -17,15 +23,13 @@ final class TabPlayer {
 
     private var engine: AVAudioEngine?
     private var node: AVAudioPlayerNode?
-    private var audio: RenderedAudio?
     private var ticker: Task<Void, Never>?
     private var startedAt: Date?
     private var offset: Double = 0
-    private var loadedKey: Int?
-    /// The tab this buffer was prepared for. It lets the source picker reject a
-    /// synth buffer left over from the previous voice or fret range without
-    /// re-hashing every note on each redraw.
-    private(set) var preparedDocumentID: UUID?
+    /// The rendered buffer and the tab it belongs to. Keeping them together
+    /// means a cached buffer can be reused without losing the document check
+    /// that keeps a stale voice from playing.
+    private var prepared: PreparedAudio?
     /// Every prepare bumps this. A detached render that finishes after a newer
     /// request must not commit its audio or clear the newer request's spinner.
     private var prepareGeneration = 0
@@ -41,12 +45,12 @@ final class TabPlayer {
         stop()
         self.duration = min(duration, TabAudioRenderer.maximumDuration)
 
-        let key = cacheKey(for: notes)
-        if key == loadedKey, audio != nil {
+        let key = cacheKey(for: notes, duration: self.duration)
+        if let current = prepared, current.key == key {
             // This generation owns the spinner even though it has no render to
             // do. An older render will be discarded when it lands.
             isPreparing = false
-            preparedDocumentID = documentID
+            prepared = PreparedAudio(key: key, documentID: documentID, audio: current.audio)
             return
         }
 
@@ -57,20 +61,18 @@ final class TabPlayer {
         guard generation == prepareGeneration else { return }
         isPreparing = false
 
-        audio = rendered
         self.duration = min(rendered.duration, TabAudioRenderer.maximumDuration)
-        loadedKey = key
-        preparedDocumentID = documentID
+        prepared = PreparedAudio(key: key, documentID: documentID, audio: rendered)
     }
 
     /// Whether the loaded buffer belongs to this tab. This is what the source
     /// picker checks before allowing a switch back to the tab; a stale buffer
     /// from the previous voice or fret range must not play.
     func isPrepared(for documentID: UUID) -> Bool {
-        audio != nil && preparedDocumentID == documentID
+        prepared?.documentID == documentID
     }
 
-    private func cacheKey(for notes: [ArrangedNote]) -> Int {
+    private func cacheKey(for notes: [ArrangedNote], duration: Double) -> Int {
         var hasher = Hasher()
         for note in notes {
             hasher.combine(note.midi)
@@ -78,6 +80,9 @@ final class TabPlayer {
             hasher.combine(note.end)
             hasher.combine(note.velocity)
         }
+        // The rendered buffer length is part of its identity too; a new tab
+        // with the same notes but a different duration must not reuse it.
+        hasher.combine(duration)
         return hasher.finalize()
     }
 
@@ -110,7 +115,8 @@ final class TabPlayer {
     }
 
     private func play() {
-        guard !isPreparing, let audio, !audio.samples.isEmpty, duration > 0 else { return }
+        guard !isPreparing, let audio = prepared?.audio,
+              !audio.samples.isEmpty, duration > 0 else { return }
         guard ensureEngine(), let node else { return }
 
         let startTime = min(max(0, offset), max(0, duration - 0.05))

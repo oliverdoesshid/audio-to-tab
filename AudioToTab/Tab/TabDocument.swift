@@ -1,5 +1,15 @@
 import Foundation
 
+/// How much of the transcription a tab should show.
+enum TabVoice: CaseIterable, Identifiable, Hashable, Sendable {
+    /// The whole transcription, after arrangement.
+    case fullMix
+    /// One line picked out of the mix: the strongest top voice per attack.
+    case melody
+
+    var id: Self { self }
+}
+
 /// One printed row of tab: a few bars of six lines plus the chord names above them.
 struct TabSystem: Identifiable, Sendable {
     let id: Int
@@ -51,16 +61,20 @@ enum TabDocumentBuilder {
         voice: TabVoice = .fullMix
     ) -> TabDocument {
         let fretboard = Fretboard.standard(maxFret: maxFret)
-        let sourceNotes = voice == .melody
-            ? MelodyExtractor.melody(from: result.notes, on: fretboard)
-            : result.notes
-        let arrangementTolerance = voice == .melody
-            ? MelodyExtractor.onsetGap
-            : TabArranger.defaultOnsetTolerance
-        let arranged = TabArranger(
-            fretboard: fretboard,
-            onsetTolerance: arrangementTolerance
-        ).arrange(sourceNotes)
+        let arranged: [ArrangedNote]
+        let voiceNote: String
+        switch voice {
+        case .fullMix:
+            arranged = TabArranger(fretboard: fretboard).arrange(result.notes)
+            voiceNote = ""
+        case .melody:
+            let melody = MelodyExtractor.melody(from: result.notes, on: fretboard)
+            arranged = TabArranger(
+                fretboard: fretboard,
+                onsetTolerance: MelodyExtractor.onsetGap
+            ).arrange(melody)
+            voiceNote = " · melody line"
+        }
 
         let duration = max(result.duration, arranged.map(\.end).max() ?? 0, 1)
         let columnDuration = TabRenderer.columnDuration(for: arranged)
@@ -83,7 +97,6 @@ enum TabDocumentBuilder {
             columnDuration: columnDuration
         )
 
-        let voiceNote = voice == .melody ? " · melody line" : ""
         let header = """
         \(title)
         \(fretboard.tuningDescription) · \(arranged.count) notes\(voiceNote)

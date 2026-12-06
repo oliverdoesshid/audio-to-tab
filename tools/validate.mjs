@@ -204,7 +204,7 @@ function extractMelody(notes, maxFret = 17) {
   };
   const scores = groups.map((g) => g.map(salience));
   let accumulated = scores[0];
-  const back = [new Array(groups[0].length).fill(0)];
+  const back = [];
 
   for (let g = 1; g < groups.length; g++) {
     const previous = groups[g - 1];
@@ -233,7 +233,7 @@ function extractMelody(notes, maxFret = 17) {
   const picks = new Array(groups.length).fill(0);
   picks[groups.length - 1] = chosen;
   for (let g = groups.length - 1; g > 0; g--) {
-    chosen = back[g][chosen];
+    chosen = back[g - 1][chosen];
     picks[g - 1] = chosen;
   }
 
@@ -725,32 +725,32 @@ for (const midi of [40, 52, 57, 64, 69, 76, 83, 88]) {
 // a newer request.
 function prepareGate() {
   let generation = 0;
-  let loadedKey = null;
-  let audio = null;
+  let prepared = null;
   let preparing = false;
   let playing = false;
   let playhead = 0;
   return {
-    get audio() { return audio; },
+    get audio() { return prepared?.audio ?? null; },
     get preparing() { return preparing; },
     get playing() { return playing; },
     get playhead() { return playhead; },
+    isPrepared(documentID) { return prepared?.documentID === documentID; },
     playAt(time) { playing = true; playhead = time; },
-    async prepare(key, render) {
+    async prepare(key, documentID, render) {
       generation += 1;
       const current = generation;
       playing = false;
       playhead = 0;
-      if (key === loadedKey && audio !== null) {
+      if (prepared && key === prepared.key) {
         preparing = false;
+        prepared = { key, documentID, audio: prepared.audio };
         return;
       }
       preparing = true;
       const rendered = await render();
       if (current !== generation) return;
       preparing = false;
-      audio = rendered;
-      loadedKey = key;
+      prepared = { key, documentID, audio: rendered };
     },
   };
 }
@@ -844,25 +844,31 @@ console.log('\nPlayback source switch');
 console.log('\nPlayer prepare handoff');
 {
   const player = prepareGate();
-  await player.prepare('full', async () => 'full-audio');
+  await player.prepare('full', 'mix-1', async () => 'full-audio');
+  check('a prepared buffer belongs to its document',
+    player.isPrepared('mix-1') && !player.isPrepared('mix-2'));
   player.playAt(3.5);
   let finishMelody;
-  const melody = player.prepare('melody', () => new Promise((resolve) => { finishMelody = resolve; }));
+  const melody = player.prepare('melody', 'melody', () => new Promise((resolve) => { finishMelody = resolve; }));
   check('a voice change stops playback at zero', !player.playing && player.playhead === 0);
-  await player.prepare('full', async () => 'full-audio-2');
+  await player.prepare('full', 'mix-2', async () => 'full-audio-2');
   check('returning to cached audio clears the spinner', player.preparing === false);
+  check('a cached buffer updates its document',
+    player.isPrepared('mix-2') && !player.isPrepared('mix-1'));
   finishMelody('melody-audio');
   await melody;
   check('a stale render cannot replace the cached voice', player.audio === 'full-audio', player.audio);
   check('a stale render leaves the spinner clear', player.preparing === false);
+  check('a stale render cannot claim the document',
+    player.isPrepared('mix-2') && !player.isPrepared('melody'));
   check('a stale render does not resume playback', !player.playing && player.playhead === 0);
 
   const racing = prepareGate();
-  await racing.prepare('full', async () => 'full-audio');
+  await racing.prepare('full', 'mix', async () => 'full-audio');
   let finishOlder;
   let finishNewer;
-  const older = racing.prepare('melody', () => new Promise((resolve) => { finishOlder = resolve; }));
-  const newer = racing.prepare('melody', () => new Promise((resolve) => { finishNewer = resolve; }));
+  const older = racing.prepare('melody', 'melody-1', () => new Promise((resolve) => { finishOlder = resolve; }));
+  const newer = racing.prepare('melody', 'melody-2', () => new Promise((resolve) => { finishNewer = resolve; }));
   finishOlder('older-audio');
   await older;
   check('an older render resolving first leaves the newer spinner on', racing.preparing);
