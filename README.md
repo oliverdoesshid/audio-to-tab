@@ -89,9 +89,10 @@ which checks API availability against iOS 17 even though the runner's SDK is new
 uploads `build.log` when it fails.
 
 Neither job downloads an iOS 17 simulator runtime: the app is compiled for the simulator
-with a 17.0 floor, not run on a 17.x device image. The workflow triggers on push, on pull
-requests, and manually. This workspace is a git repository but has no remote yet, so the
-workflow has not run — the first push is what produces the first build log.
+with a 17.0 floor, not run on a 17.x device image. The workflow builds on every push to
+`main`, on pull requests, and manually. The repository is at
+[github.com/oliverdoesshid/audio-to-tab](https://github.com/oliverdoesshid/audio-to-tab);
+the first push (run 47590007794) built both project variants successfully.
 
 ## Recording
 
@@ -290,16 +291,16 @@ point while leaving generated-plist merging on. Brace balance and imports are ch
 across the Swift sources, and it fails if the deleted link importer reappears anywhere,
 so the app stays network-free. Useful if you edit the project by hand.
 
-**What was not verified:** the Swift code itself. It was written on a Windows host with
-no Swift toolchain or Xcode, so it has never been compiled or run, and no UI was ever
-rendered. The melody extractor is mirrored in `tools/validate.mjs`, but that mirror is
-not the Swift implementation and the voice picker has not been seen on a screen. Every API call was checked against Apple's documented signatures (and the
-Core ML model's real I/O was read out of the bundled package), which caught several
-real defects, but a documented signature is not a successful build. The checks above
-run a line-for-line JavaScript mirror of the algorithms, not the shipped Swift. Expect
-to fix a residual compiler-level detail on first build. The bench now measures
-transcription quality on clean synthetic plucks; microphone recordings and the shipped
-Core ML path remain unmeasured until you run the app on a device.
+**What was not verified:** the app on a device. macOS CI now compiles both project
+variants, but the Swift has never been launched in a simulator or on a device, and no UI
+has ever been rendered. The melody extractor is mirrored in `tools/validate.mjs`, but
+that mirror is not the Swift implementation and the voice picker has not been seen on a
+screen. Every API call was checked against Apple's documented signatures (and the Core ML
+model's real I/O was read out of the bundled package); the first CI build then passed on
+both variants. A successful build is still not a device run. The checks above run a
+line-for-line JavaScript mirror of the algorithms, not the shipped Swift. The bench now
+measures transcription quality on clean synthetic plucks; microphone recordings and the
+shipped Core ML path remain unmeasured until you run the app on a device.
 
 The original-audio transport has never run either: `AVAudioPlayer`, the Tab/Original
 switch, and the shared highlight are checked only by source wiring, not by playback on
