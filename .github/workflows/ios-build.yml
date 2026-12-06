@@ -1,13 +1,14 @@
 name: iOS build
 
-# Puts the Swift through a real compiler without a Mac in the loop. Two jobs run in
+# Puts the Swift through a real compiler without a Mac in the loop. Three jobs run in
 # parallel and answer different questions:
 #
 #   checked-in  — does the hand-written project.pbxproj build as committed?
 #   xcodegen    — does project.yml regenerate into something that builds?
+#   checks      — do the algorithm, project and bench self-tests still pass?
 #
-# Both build the app target, which pulls in the share extension through its target
-# dependency, for the iOS Simulator SDK with the app's 17.0 deployment floor.
+# The build jobs compile the app target, which pulls in the share extension through
+# its target dependency, for the iOS Simulator SDK with the app's 17.0 deployment floor.
 
 on:
   push:
@@ -97,3 +98,24 @@ jobs:
         with:
           name: xcodegen-build-log
           path: build.log
+
+  checks:
+    name: Algorithm checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+
+      # bench.mjs imports onnxruntime-node at load time, even for --self-test.
+      - name: Install bench dependency
+        run: bun install --frozen-lockfile
+
+      - name: Validate algorithms, project wiring and bench
+        run: |
+          bun tools/validate.mjs
+          bun tools/check-project.mjs
+          bun tools/roundtrip/bench.mjs --self-test

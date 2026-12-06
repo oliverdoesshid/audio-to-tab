@@ -71,7 +71,7 @@ brew install xcodegen && xcodegen generate
 ## Continuous integration
 
 `.github/workflows/ios-build.yml` builds the app on a macOS runner, so the Swift goes
-through a compiler without a Mac in the loop. Two jobs run in parallel:
+through a compiler without a Mac in the loop. Three jobs run in parallel:
 
 - **Checked-in project** — builds `AudioToTab.xcodeproj` exactly as committed. This is
 the only check that exercises the hand-written `project.pbxproj`: its synchronized
@@ -79,18 +79,21 @@ group, the appex embed phase and the target dependency.
 - **xcodegen project** — installs xcodegen, regenerates the project from `project.yml`,
 prints `xcodebuild -list`, then builds that. This is what keeps the fallback spec
 honest.
+- **Algorithm checks** — installs Bun 1.4.2 and the one bench dependency, then runs
+`tools/validate.mjs`, `tools/check-project.mjs` and the bench self-test. These are the
+same checks documented below, now gated on every CI run instead of only run locally.
 
-Both build with `-target AudioToTab` rather than `-scheme`: xcodegen does not generate
-schemes, and the checked-in project has none either — Xcode creates them per user in the
-UI, and they are not committed — so `-scheme` would fail with "does not contain a scheme
-named AudioToTab". Both use `-sdk iphonesimulator` with `IPHONEOS_DEPLOYMENT_TARGET=17.0`,
-which checks API availability against iOS 17 even though the runner's SDK is newer, and
-`CODE_SIGNING_ALLOWED=NO`, so the App Group entitlement needs no provisioning. Each job
-uploads `build.log` when it fails.
+The two build jobs use `-target AudioToTab` rather than `-scheme`: xcodegen does not
+generate schemes, and the checked-in project has none either — Xcode creates them per
+user in the UI, and they are not committed — so `-scheme` would fail with "does not
+contain a scheme named AudioToTab". Both use `-sdk iphonesimulator` with
+`IPHONEOS_DEPLOYMENT_TARGET=17.0`, which checks API availability against iOS 17 even
+though the runner's SDK is newer, and `CODE_SIGNING_ALLOWED=NO`, so the App Group
+entitlement needs no provisioning. Each build job uploads `build.log` when it fails.
 
-Neither job downloads an iOS 17 simulator runtime: the app is compiled for the simulator
-with a 17.0 floor, not run on a 17.x device image. The workflow builds on every push to
-`main`, on pull requests, and manually. The repository is at
+Neither build job downloads an iOS 17 simulator runtime: the app is compiled for the
+simulator with a 17.0 floor, not run on a 17.x device image. The workflow builds on every
+push to `main`, on pull requests, and manually. The repository is at
 [github.com/oliverdoesshid/audio-to-tab](https://github.com/oliverdoesshid/audio-to-tab);
 the first push (run 47590007794) built both project variants successfully.
 
@@ -333,9 +336,10 @@ and that `NSMicrophoneUsageDescription` is present in both build configurations 
   run as separate notes and plays them, but consecutive attacks closer than that
   can share a printed column.
 - **The share extension needs a paid team.** It hands files over through an App Group,
-  and App Groups are unavailable to free provisioning, so signing fails there. It is
-  also unbuilt and unrun like the rest of the app: the embed phase, the share sheet
-  entry and the inbox hand-off are unproven until the app is installed on a device.
+  and App Groups are unavailable to free provisioning, so signing fails there. CI
+  compiles the extension target, but it has never been signed or run: the embed phase,
+  the share sheet entry and the inbox hand-off are unproven until the app is installed
+  on a device.
 - The synth is a single plucked-string model — no palm mutes, bends, slides or dynamics
   beyond velocity.
 
