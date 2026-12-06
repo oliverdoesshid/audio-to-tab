@@ -57,7 +57,8 @@ struct ResultView: View {
                     ShareLink(
                         item: midiExport,
                         subject: Text(document.title),
-                        message: Text("Raw guitar tab MIDI")
+                        message: Text("Raw guitar tab MIDI"),
+                        preview: SharePreview(document.title)
                     ) {
                         Label("Share MIDI", systemImage: "music.note")
                     }
