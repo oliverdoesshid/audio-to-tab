@@ -28,6 +28,10 @@ enum AudioInputError: LocalizedError {
 struct AcquiredAudio: Sendable {
     var audio: MonoAudio
     var title: String
+    /// The file the samples came from, kept so the result screen can play the
+    /// original alongside the tab. Imported files are already copied into the
+    /// app's temporary directory before acquisition.
+    var sourceURL: URL
 }
 
 /// Turns an imported audio file into 22.05 kHz mono float samples, which is the
@@ -39,7 +43,7 @@ enum AudioAcquirer {
     static func acquire(fromFile url: URL) async throws -> AcquiredAudio {
         var audio = try await decode(url: url)
         audio.samples = Array(audio.samples.prefix(Int(maximumDuration * targetSampleRate)))
-        return AcquiredAudio(audio: audio, title: title(from: url))
+        return AcquiredAudio(audio: audio, title: title(from: url), sourceURL: url)
     }
 
     private static func title(from url: URL) -> String {

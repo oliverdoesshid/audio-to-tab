@@ -1,8 +1,7 @@
 import Foundation
 
-// Tuning knobs for the arranger. Constants on purpose: nothing in the app
-// changes them, so they are not part of the type's API.
-private let onsetTolerance = 0.06      // seconds; notes this close together form a chord
+// Tuning knobs for the arranger. The chord window is an instance setting so the
+// melody voice can tighten it; the rest are fixed.
 private let maximumChordNotes = 6      // more than a hand can hold
 private let preferredSpan = 4          // widest fret stretch inside one chord
 private let optionLimit = 96           // candidate voicings kept per onset
@@ -13,7 +12,18 @@ private let optionLimit = 96           // candidate voicings kept per onset
 /// Viterbi pass then picks the path through those candidates that keeps the hand
 /// near one position, avoids string jumps and open-string reaches.
 struct TabArranger {
+    /// Default chord window, shared with the renderer. Melody mode passes a
+    /// tighter tolerance so a fast line is not re-grouped into chords after the
+    /// extractor has picked it.
+    static let defaultOnsetTolerance = TabRenderer.onsetMergeTolerance
+
     var fretboard: Fretboard
+    var onsetTolerance: Double
+
+    init(fretboard: Fretboard, onsetTolerance: Double = TabArranger.defaultOnsetTolerance) {
+        self.fretboard = fretboard
+        self.onsetTolerance = onsetTolerance
+    }
 
     private struct Group {
         var start: Double

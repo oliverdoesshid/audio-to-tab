@@ -115,10 +115,10 @@ function optionsFor(group_, maxFret, preferredSpan = 4, limit = 96) {
   return [];
 }
 
-function arrange(notes, maxFret = 17) {
+function arrange(notes, maxFret = 17, tolerance = 0.06) {
   const playable = notes.filter((n) => isPlayable(n.midi, maxFret));
   if (playable.length === 0) return [];
-  const groups = group(playable);
+  const groups = group(playable, tolerance);
   const options = groups.map((g) => optionsFor(g, maxFret));
   const sequence = [];
   groups.forEach((g, i) => {
@@ -176,6 +176,77 @@ function arrange(notes, maxFret = 17) {
     });
   });
   return arranged;
+}
+
+// ---------------------------------------------------------------- melody
+
+const MELODY_ONSET_GAP = 0.025;
+
+// Mirror of MelodyExtractor.swift: one tracked top line from the decoder's
+// polyphonic note events. Nothing here re-runs the model or re-times a note.
+function extractMelody(notes, maxFret = 17) {
+  const playable = notes.filter((n) => isPlayable(n.midi, maxFret));
+  if (playable.length <= 1) return playable;
+
+  const ordered = [...playable].sort((a, b) => (a.start === b.start ? b.midi - a.midi : a.start - b.start));
+  const groups = [];
+  for (const note of ordered) {
+    const last = groups[groups.length - 1];
+    if (last && note.start - last[last.length - 1].start <= MELODY_ONSET_GAP) last.push(note);
+    else groups.push([note]);
+  }
+
+  const salience = (n) => {
+    const velocity = Math.min(1, Math.max(0, n.velocity));
+    const register = Math.min(1, Math.max(0, (n.midi - 40) / 48));
+    const sustain = Math.min(1.2, Math.max(0, n.end - n.start)) / 1.2;
+    return 0.8 * velocity + 0.9 * register + 0.1 * sustain;
+  };
+  const scores = groups.map((g) => g.map(salience));
+  let accumulated = scores[0];
+  const back = [new Array(groups[0].length).fill(0)];
+
+  for (let g = 1; g < groups.length; g++) {
+    const previous = groups[g - 1];
+    const current = groups[g];
+    const next = new Array(current.length).fill(-Infinity);
+    const pointers = new Array(current.length).fill(0);
+    for (let c = 0; c < current.length; c++) {
+      for (let p = 0; p < previous.length; p++) {
+        const step = Math.abs(current[c].midi - previous[p].midi);
+        const transition = 0.015 * Math.min(step, 12) + (step > 12 ? 0.1 : 0);
+        const value = accumulated[p] + scores[g][c] - transition;
+        if (value > next[c]) {
+          next[c] = value;
+          pointers[c] = p;
+        }
+      }
+    }
+    accumulated = next;
+    back.push(pointers);
+  }
+
+  let chosen = 0;
+  for (let i = 1; i < accumulated.length; i++) {
+    if (accumulated[i] > accumulated[chosen]) chosen = i;
+  }
+  const picks = new Array(groups.length).fill(0);
+  picks[groups.length - 1] = chosen;
+  for (let g = groups.length - 1; g > 0; g--) {
+    chosen = back[g][chosen];
+    picks[g - 1] = chosen;
+  }
+
+  const line = [];
+  for (let g = 0; g < groups.length; g++) {
+    const note = { ...groups[g][picks[g]] };
+    if (g + 1 < groups.length) {
+      const nextOnset = groups[g + 1][0].start;
+      note.end = Math.min(note.end, Math.max(note.start + 0.01, nextOnset));
+    }
+    if (note.end > note.start) line.push(note);
+  }
+  return line;
 }
 
 // ---------------------------------------------------------------- renderer
@@ -526,6 +597,73 @@ check('C Eb G Bb is Cm7', chordLabel([note(48), note(51), note(55), note(58)]) =
 check('G B D F is G7', chordLabel([note(43), note(47), note(50), note(53)]) === 'G7', chordLabel([note(43), note(47), note(50), note(53)]));
 check('empty bar has no label', chordLabel([]) === '');
 
+console.log('\nMelody voice');
+const melodyMix = [
+  note(40, 0, 1, 0.9), note(55, 0.01, 1, 0.8), note(64, 0.02, 1, 0.7),
+  note(43, 0.5, 1.4, 0.85), note(59, 0.51, 1.4, 0.6), note(67, 0.52, 1.4, 0.65),
+];
+const melodyLine = extractMelody(melodyMix);
+check('one note per attack', melodyLine.length === 2, String(melodyLine.length));
+check('the top of each attack wins', melodyLine.map((n) => n.midi).join(',') === '64,67',
+  melodyLine.map((n) => n.midi).join(','));
+check('the line is cut at the next onset', Math.abs(melodyLine[0].end - 0.5) < 1e-9,
+  String(melodyLine[0].end));
+check('the source note events are untouched', melodyMix[0].end === 1 && melodyMix[2].end === 1);
+
+const melodyRun = [note(64, 0, 0.3), note(67, 0.4, 0.7), note(69, 0.8, 1.1)];
+const melodyRunLine = extractMelody(melodyRun);
+check('a monophonic line passes through', melodyRunLine.map((n) => n.midi).join(',') === '64,67,69',
+  melodyRunLine.map((n) => n.midi).join(','));
+check('short notes are not stretched', melodyRunLine.every((n, i) => n.end === melodyRun[i].end));
+
+const fastRepeat = [0, 0.09, 0.18].map((start) => note(64, start, start + 0.08));
+check('fast repeated notes stay separate', extractMelody(fastRepeat).length === 3,
+  String(extractMelody(fastRepeat).length));
+
+const strum = [40, 45, 50, 55, 59, 64].map((midi, i) => note(midi, i * 0.02, 1, 0.8));
+const strumLine = extractMelody(strum);
+check('a rolled chord collapses to one note', strumLine.length === 1, String(strumLine.length));
+check('the top of a rolled chord wins', strumLine[0].midi === 64, String(strumLine[0]?.midi));
+
+const unplayableTop = [note(88, 0, 1, 0.9), note(64, 0.01, 1, 0.5)];
+check('an unplayable top does not hide a playable line',
+  extractMelody(unplayableTop).map((n) => n.midi).join(',') === '64',
+  extractMelody(unplayableTop).map((n) => n.midi).join(','));
+
+const quietTop = [note(60, 0, 1, 0.95), note(76, 0, 1, 0.2)];
+check('a much stronger lower line can beat a quiet top', extractMelody(quietTop)[0].midi === 60,
+  String(extractMelody(quietTop)[0].midi));
+
+const octave = [note(48, 0, 1, 0.8), note(60, 0, 1, 0.7)];
+check('octave doubling keeps the upper note', extractMelody(octave)[0].midi === 60,
+  String(extractMelody(octave)[0].midi));
+
+const leap = [note(64, 0, 0.4, 0.8), note(76, 0.5, 1, 0.5), note(65, 0.5, 1, 0.65)];
+check('a much weaker leap gives way to a step', extractMelody(leap)[1].midi === 65,
+  String(extractMelody(leap)[1].midi));
+
+const fastLine = [0, 0.03, 0.08, 0.14, 0.20, 0.26, 0.32, 0.38]
+  .map((start, i) => note(60 + i, start, start + 0.02, 0.8));
+const fastMelody = extractMelody(fastLine);
+check('a 30 ms+ line keeps every attack', fastMelody.length === fastLine.length,
+  `${fastMelody.length}/${fastLine.length}`);
+const fastTab = arrange(fastMelody, 17, MELODY_ONSET_GAP);
+check('a fast line stays separate through arrangement', fastTab.length === fastMelody.length,
+  `${fastTab.length}/${fastMelody.length}`);
+check('the arranged fast line has one attack per note',
+  new Set(fastTab.map((n) => n.start)).size === fastTab.length);
+
+const melodyTab = arrange(melodyLine);
+check('the melody survives arrangement', melodyTab.length === melodyLine.length,
+  `${melodyTab.length}/${melodyLine.length}`);
+check('the arranged melody has one attack per note',
+  new Set(melodyTab.map((n) => n.start)).size === melodyTab.length);
+
+check('empty input gives an empty line', extractMelody([]).length === 0);
+check('a single playable note survives', extractMelody([note(64, 0, 1)]).length === 1);
+check('an entirely unplayable clip gives an empty line', extractMelody([note(30, 0, 1), note(90, 0, 1)]).length === 0);
+check('melody uses its own two-frame onset gap', MELODY_ONSET_GAP === 0.025);
+
 console.log('\nReference parity (basic-pitch 0.4.0)');
 {
   const GOLDEN = join(dirname(fileURLToPath(import.meta.url)), 'golden');
@@ -580,6 +718,171 @@ for (const midi of [40, 52, 57, 64, 69, 76, 83, 88]) {
   const measured = measureFrequency(out, sr, target);
   const cents = 1200 * Math.log2(measured / target);
   check(`midi ${midi} within 5 cents`, Math.abs(cents) < 5, `${cents.toFixed(2)} cents (${measured.toFixed(2)} Hz)`);
+}
+
+// A small mirror of TabPlayer's generation gate: the cached path must clear the
+// spinner, and an older render must not land after a newer request.
+function prepareGate() {
+  let generation = 0;
+  let transport = 0;
+  let loadedKey = null;
+  let audio = null;
+  let preparing = false;
+  let playing = false;
+  let playhead = 0;
+  return {
+    get audio() { return audio; },
+    get preparing() { return preparing; },
+    get playing() { return playing; },
+    get playhead() { return playhead; },
+    async prepare(key, render) {
+      const resumeTime = playhead;
+      const wasPlaying = playing;
+      generation += 1;
+      const current = generation;
+      transport += 1;
+      const request = transport;
+      playing = false;
+      playhead = 0;
+      if (key === loadedKey && audio !== null) {
+        preparing = false;
+        if (request === transport) { playhead = resumeTime; playing = wasPlaying; }
+        return;
+      }
+      preparing = true;
+      const rendered = await render();
+      if (current !== generation) return;
+      preparing = false;
+      audio = rendered;
+      loadedKey = key;
+      if (request === transport) { playhead = resumeTime; playing = wasPlaying; }
+    },
+    stop() {
+      transport += 1;
+      playing = false;
+      playhead = 0;
+    },
+  };
+}
+
+// Mirrors the result transport's source contract: Original is available while
+// the tab synth renders, but Tab is unlocked only by a buffer for this document.
+function playbackSwitchGate() {
+  let mode = 'tab';
+  const tab = { time: 0, playing: false, pending: false, preparing: false, prepared: true };
+  const original = { time: 0, playing: false, ready: true };
+  const active = () => (mode === 'tab' ? tab : original);
+  return {
+    get mode() { return mode; },
+    get time() { return active().time; },
+    get playing() { return active().playing; },
+    get wanted() { return mode === 'tab' ? (tab.playing || tab.pending) : original.playing; },
+    get canSwitch() {
+      return mode === 'tab' ? original.ready : (tab.prepared && !tab.preparing);
+    },
+    setTab(time, playing) {
+      tab.time = time;
+      tab.playing = playing;
+      tab.pending = false;
+      tab.prepared = true;
+      tab.preparing = false;
+    },
+    setOriginal(time, playing, ready = true) {
+      original.time = time;
+      original.playing = playing;
+      original.ready = ready;
+    },
+    markTabPreparing() { tab.preparing = true; },
+    markTabPrepared() { tab.preparing = false; tab.prepared = true; tab.pending = false; },
+    markTabRebuilt(time) {
+      tab.pending = tab.playing || tab.pending;
+      tab.playing = false;
+      tab.prepared = false;
+      tab.time = time;
+    },
+    toggle() {
+      if (mode === 'tab') {
+        if (tab.preparing || !tab.prepared) return false;
+      } else if (!original.ready) {
+        return false;
+      }
+      active().playing = !active().playing;
+      return true;
+    },
+    switchTo(next) {
+      if (next === mode) return false;
+      if (next === 'original' && !original.ready) return false;
+      if (next === 'tab' && (tab.preparing || !tab.prepared)) return false;
+      const time = active().time;
+      const playing = mode === 'tab' ? (tab.playing || tab.pending) : original.playing;
+      tab.playing = false;
+      tab.pending = false;
+      original.playing = false;
+      mode = next;
+      active().time = time;
+      active().playing = playing;
+      return true;
+    },
+    stop() {
+      tab.playing = false;
+      tab.pending = false;
+      original.playing = false;
+      tab.time = 0;
+      original.time = 0;
+    },
+  };
+}
+
+console.log('\nPlayback source switch');
+{
+  const gate = playbackSwitchGate();
+  gate.setTab(4.25, true);
+  check('a source switch keeps the playhead and play state',
+    gate.switchTo('original') && gate.mode === 'original' && gate.time === 4.25 && gate.playing);
+  check('switching back to a prepared tab keeps the position',
+    gate.switchTo('tab') && gate.time === 4.25 && gate.playing);
+
+  gate.markTabRebuilt(4.25);
+  gate.markTabPreparing();
+  check('a rebuild keeps the parked tab clock', gate.time === 4.25);
+  check('a rebuild remembers the tab was playing', gate.wanted);
+  check('playback cannot start a pending tab rebuild', !gate.toggle());
+  check('Original is available while the tab renders', gate.switchTo('original'));
+  check('Original inherits the parked tab clock', gate.time === 4.25 && gate.playing);
+  check('Tab stays locked until the new buffer is ready', !gate.switchTo('tab'));
+  gate.markTabPrepared();
+  check('Tab unlocks when the current buffer is ready', gate.switchTo('tab'));
+
+  const unavailable = playbackSwitchGate();
+  unavailable.setOriginal(0, false, false);
+  check('Original cannot be selected without a playable file', !unavailable.switchTo('original'));
+
+  gate.stop();
+  check('stopping the transport clears both clocks', gate.time === 0 && !gate.playing);
+}
+
+console.log('\nPlayer prepare handoff');
+{
+  const player = prepareGate();
+  await player.prepare('full', async () => 'full-audio');
+  let finishMelody;
+  const melody = player.prepare('melody', () => new Promise((resolve) => { finishMelody = resolve; }));
+  await player.prepare('full', async () => 'full-audio-2');
+  check('returning to cached audio clears the spinner', player.preparing === false);
+  finishMelody('melody-audio');
+  await melody;
+  check('a stale render cannot replace the cached voice', player.audio === 'full-audio', player.audio);
+  check('a stale render leaves the spinner clear', player.preparing === false);
+
+  const stopped = prepareGate();
+  await stopped.prepare('full', async () => 'full-audio');
+  let finishStopped;
+  const stoppedMelody = stopped.prepare('melody', () => new Promise((resolve) => { finishStopped = resolve; }));
+  stopped.stop();
+  finishStopped('melody-audio');
+  await stoppedMelody;
+  check('Stop invalidates an in-flight prepare', stopped.playing === false, String(stopped.playing));
+  check('Stop leaves the playhead at zero', stopped.playhead === 0, String(stopped.playhead));
 }
 
 console.log('\n' + (failures.length === 0

@@ -1,0 +1,1927 @@
+{
+  "generated": "2026-12-05 23:44:27 UTC",
+  "model": {
+    "name": "nmp.onnx",
+    "bytes": 230444,
+    "sha256": "2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec"
+  },
+  "scope": "all 9 types (18 clips)",
+  "invocation": "bun tools/roundtrip/bench.mjs <model>",
+  "tolerance": 0.05,
+  "looseTolerance": 0.1,
+  "ambiguity": {
+    "strict": 2,
+    "loose": 3
+  },
+  "selfTests": [
+    {
+      "name": "clip catalogue covers every declared type",
+      "pass": true,
+      "detail": "9 types, 18 clips, 237 scripted notes"
+    },
+    {
+      "name": "low-riff stays on the low strings",
+      "pass": true,
+      "detail": "top 57"
+    },
+    {
+      "name": "high-melody stays in the upper register",
+      "pass": true,
+      "detail": "bottom 64"
+    },
+    {
+      "name": "high-register leads start at B4 or above",
+      "pass": true,
+      "detail": "bottom 71"
+    },
+    {
+      "name": "scorer counts an exact detection as a true positive",
+      "pass": true,
+      "detail": "1/1"
+    },
+    {
+      "name": "scorer treats a 70 ms late note as a strict miss and a loose hit",
+      "pass": true,
+      "detail": "0/1 strict/loose"
+    },
+    {
+      "name": "scorer counts a wrong pitch as an extra",
+      "pass": true,
+      "detail": "1 extra, recall 0.00"
+    },
+    {
+      "name": "scorer counts a doubled detection as a same-pitch extra",
+      "pass": true,
+      "detail": "1 TP, 1 same-pitch extras"
+    },
+    {
+      "name": "filtered report derives its own scope",
+      "pass": true,
+      "detail": "scope text follows the data"
+    },
+    {
+      "name": "synth is deterministic",
+      "pass": true,
+      "detail": "88200 frames"
+    },
+    {
+      "name": "synth produces finite samples",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "synth stays below full scale",
+      "pass": true,
+      "detail": "peak 0.134"
+    },
+    {
+      "name": "E2 within 5 cents at 44.1 kHz",
+      "pass": true,
+      "detail": "-0.17 cents (82.40 Hz)"
+    },
+    {
+      "name": "E2 within 5 cents after the 22.05 kHz decimation",
+      "pass": true,
+      "detail": "0.25 cents (82.42 Hz)"
+    },
+    {
+      "name": "A4 within 5 cents at 44.1 kHz",
+      "pass": true,
+      "detail": "-0.00 cents (440.00 Hz)"
+    },
+    {
+      "name": "A4 within 5 cents after the 22.05 kHz decimation",
+      "pass": true,
+      "detail": "-0.00 cents (440.00 Hz)"
+    },
+    {
+      "name": "E6 within 5 cents at 44.1 kHz",
+      "pass": true,
+      "detail": "-0.01 cents (1318.50 Hz)"
+    },
+    {
+      "name": "E6 within 5 cents after the 22.05 kHz decimation",
+      "pass": true,
+      "detail": "-0.01 cents (1318.50 Hz)"
+    },
+    {
+      "name": "decimator preserves a 440 Hz sine's level within 2%",
+      "pass": true,
+      "detail": "100.00%"
+    },
+    {
+      "name": "decimation halves the sample count",
+      "pass": true,
+      "detail": "44100 -> 22050"
+    },
+    {
+      "name": "dense chord still never exceeds the soft clip",
+      "pass": true,
+      "detail": "peak 0.248"
+    },
+    {
+      "name": "WAV header is 16-bit mono at 22.05 kHz",
+      "pass": true,
+      "detail": "44144 bytes"
+    },
+    {
+      "name": "bench geometry matches the decoder mirror",
+      "pass": true,
+      "detail": "bins 88, kept 142, hop 36164"
+    },
+    {
+      "name": "score invariants hold for every clip",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "byType": [
+    {
+      "id": "single-line",
+      "label": "Single-note lines",
+      "clips": 2,
+      "truth": 19,
+      "detected": 28,
+      "truePositives": 17,
+      "falsePositives": 11,
+      "falseNegatives": 2,
+      "looseTruePositives": 17,
+      "looseFalsePositives": 11,
+      "looseFalseNegatives": 2,
+      "lateSamePitch": 0,
+      "absent": 2,
+      "extras": {
+        "samePitch": 0,
+        "octave": 3,
+        "noNearby": 0,
+        "otherPitch": 8
+      },
+      "precision": 0.6071428571428571,
+      "recall": 0.8947368421052632,
+      "f1": 0.7234042553191489,
+      "loosePrecision": 0.6071428571428571,
+      "looseRecall": 0.8947368421052632,
+      "looseF1": 0.7234042553191489,
+      "onset": {
+        "median": 0.004430385487528721,
+        "meanAbs": 0.007409683873549472,
+        "p90": 0.016870748299319727,
+        "signedMedian": -0.004430385487528721
+      }
+    },
+    {
+      "id": "fast-line",
+      "label": "Fast single-note lines",
+      "clips": 2,
+      "truth": 34,
+      "detected": 35,
+      "truePositives": 25,
+      "falsePositives": 10,
+      "falseNegatives": 9,
+      "looseTruePositives": 28,
+      "looseFalsePositives": 7,
+      "looseFalseNegatives": 6,
+      "lateSamePitch": 3,
+      "absent": 6,
+      "extras": {
+        "samePitch": 6,
+        "octave": 1,
+        "noNearby": 0,
+        "otherPitch": 3
+      },
+      "precision": 0.7142857142857143,
+      "recall": 0.7352941176470589,
+      "f1": 0.7246376811594202,
+      "loosePrecision": 0.8,
+      "looseRecall": 0.8235294117647058,
+      "looseF1": 0.8115942028985507,
+      "onset": {
+        "median": 0.0054421768707482165,
+        "meanAbs": 0.007159873015873024,
+        "p90": 0.014172335600906916,
+        "signedMedian": -0.0054421768707482165
+      }
+    },
+    {
+      "id": "repeated-notes",
+      "label": "Repeated notes",
+      "clips": 2,
+      "truth": 24,
+      "detected": 27,
+      "truePositives": 24,
+      "falsePositives": 3,
+      "falseNegatives": 0,
+      "looseTruePositives": 24,
+      "looseFalsePositives": 3,
+      "looseFalseNegatives": 0,
+      "lateSamePitch": 0,
+      "absent": 0,
+      "extras": {
+        "samePitch": 0,
+        "octave": 2,
+        "noNearby": 0,
+        "otherPitch": 1
+      },
+      "precision": 0.8888888888888888,
+      "recall": 1,
+      "f1": 0.9411764705882353,
+      "loosePrecision": 0.8888888888888888,
+      "looseRecall": 1,
+      "looseF1": 0.9411764705882353,
+      "onset": {
+        "median": 0.004521088435374132,
+        "meanAbs": 0.005044444444444411,
+        "p90": 0.009781859410431082,
+        "signedMedian": -0.0016326530612242873
+      }
+    },
+    {
+      "id": "open-chords",
+      "label": "Open chords",
+      "clips": 2,
+      "truth": 47,
+      "detected": 47,
+      "truePositives": 34,
+      "falsePositives": 13,
+      "falseNegatives": 13,
+      "looseTruePositives": 39,
+      "looseFalsePositives": 8,
+      "looseFalseNegatives": 8,
+      "lateSamePitch": 5,
+      "absent": 8,
+      "extras": {
+        "samePitch": 5,
+        "octave": 3,
+        "noNearby": 5,
+        "otherPitch": 0
+      },
+      "precision": 0.723404255319149,
+      "recall": 0.723404255319149,
+      "f1": 0.723404255319149,
+      "loosePrecision": 0.8297872340425532,
+      "looseRecall": 0.8297872340425532,
+      "looseF1": 0.8297872340425532,
+      "onset": {
+        "median": 0.012380952380952381,
+        "meanAbs": 0.014697478991596583,
+        "p90": 0.02877006802721027,
+        "signedMedian": -0.008770068027210698
+      }
+    },
+    {
+      "id": "power-chords",
+      "label": "Power chords",
+      "clips": 2,
+      "truth": 20,
+      "detected": 29,
+      "truePositives": 20,
+      "falsePositives": 9,
+      "falseNegatives": 0,
+      "looseTruePositives": 20,
+      "looseFalsePositives": 9,
+      "looseFalseNegatives": 0,
+      "lateSamePitch": 0,
+      "absent": 0,
+      "extras": {
+        "samePitch": 0,
+        "octave": 4,
+        "noNearby": 4,
+        "otherPitch": 1
+      },
+      "precision": 0.6896551724137931,
+      "recall": 1,
+      "f1": 0.8163265306122449,
+      "loosePrecision": 0.6896551724137931,
+      "looseRecall": 1,
+      "looseF1": 0.8163265306122449,
+      "onset": {
+        "median": 0.008860770975057441,
+        "meanAbs": 0.010553922902494328,
+        "p90": 0.01795918367346938,
+        "signedMedian": -0.004172335600906907
+      }
+    },
+    {
+      "id": "arpeggios",
+      "label": "Arpeggios",
+      "clips": 2,
+      "truth": 20,
+      "detected": 29,
+      "truePositives": 17,
+      "falsePositives": 12,
+      "falseNegatives": 3,
+      "looseTruePositives": 17,
+      "looseFalsePositives": 12,
+      "looseFalseNegatives": 3,
+      "lateSamePitch": 0,
+      "absent": 3,
+      "extras": {
+        "samePitch": 0,
+        "octave": 7,
+        "noNearby": 4,
+        "otherPitch": 1
+      },
+      "precision": 0.5862068965517241,
+      "recall": 0.85,
+      "f1": 0.6938775510204082,
+      "loosePrecision": 0.5862068965517241,
+      "looseRecall": 0.85,
+      "looseF1": 0.6938775510204082,
+      "onset": {
+        "median": 0.005532879818594072,
+        "meanAbs": 0.009550486861411215,
+        "p90": 0.0208616780045352,
+        "signedMedian": -0.005532879818594072
+      }
+    },
+    {
+      "id": "high-register",
+      "label": "High-register leads",
+      "clips": 2,
+      "truth": 15,
+      "detected": 18,
+      "truePositives": 14,
+      "falsePositives": 4,
+      "falseNegatives": 1,
+      "looseTruePositives": 14,
+      "looseFalsePositives": 4,
+      "looseFalseNegatives": 1,
+      "lateSamePitch": 0,
+      "absent": 1,
+      "extras": {
+        "samePitch": 0,
+        "octave": 1,
+        "noNearby": 0,
+        "otherPitch": 3
+      },
+      "precision": 0.7777777777777778,
+      "recall": 0.9333333333333333,
+      "f1": 0.8484848484848485,
+      "loosePrecision": 0.7777777777777778,
+      "looseRecall": 0.9333333333333333,
+      "looseF1": 0.8484848484848485,
+      "onset": {
+        "median": 0.005260770975056728,
+        "meanAbs": 0.007258471007450596,
+        "p90": 0.013922902494331035,
+        "signedMedian": -0.004671201814059001
+      }
+    },
+    {
+      "id": "mixed",
+      "label": "Bass plus chords or melody",
+      "clips": 2,
+      "truth": 25,
+      "detected": 34,
+      "truePositives": 24,
+      "falsePositives": 10,
+      "falseNegatives": 1,
+      "looseTruePositives": 24,
+      "looseFalsePositives": 10,
+      "looseFalseNegatives": 1,
+      "lateSamePitch": 0,
+      "absent": 1,
+      "extras": {
+        "samePitch": 0,
+        "octave": 6,
+        "noNearby": 1,
+        "otherPitch": 3
+      },
+      "precision": 0.7058823529411765,
+      "recall": 0.96,
+      "f1": 0.8135593220338982,
+      "loosePrecision": 0.7058823529411765,
+      "looseRecall": 0.96,
+      "looseF1": 0.8135593220338982,
+      "onset": {
+        "median": 0.00638049886621328,
+        "meanAbs": 0.007699546485260805,
+        "p90": 0.01520997732426288,
+        "signedMedian": -0.006031746031746055
+      }
+    },
+    {
+      "id": "full-chords",
+      "label": "Barre/full chords",
+      "clips": 2,
+      "truth": 33,
+      "detected": 31,
+      "truePositives": 21,
+      "falsePositives": 10,
+      "falseNegatives": 12,
+      "looseTruePositives": 26,
+      "looseFalsePositives": 5,
+      "looseFalseNegatives": 7,
+      "lateSamePitch": 5,
+      "absent": 7,
+      "extras": {
+        "samePitch": 5,
+        "octave": 0,
+        "noNearby": 5,
+        "otherPitch": 0
+      },
+      "precision": 0.6774193548387096,
+      "recall": 0.6363636363636364,
+      "f1": 0.65625,
+      "loosePrecision": 0.8387096774193549,
+      "looseRecall": 0.7878787878787878,
+      "looseF1": 0.8125,
+      "onset": {
+        "median": 0.0077378684807252185,
+        "meanAbs": 0.015423150847640597,
+        "p90": 0.04767845804988635,
+        "signedMedian": -0.005260770975056728
+      }
+    }
+  ],
+  "totals": {
+    "clips": 18,
+    "truth": 237,
+    "detected": 278,
+    "truePositives": 196,
+    "falsePositives": 82,
+    "falseNegatives": 41,
+    "looseTruePositives": 209,
+    "looseFalsePositives": 69,
+    "looseFalseNegatives": 28,
+    "lateSamePitch": 13,
+    "absent": 28,
+    "extras": {
+      "samePitch": 16,
+      "octave": 27,
+      "noNearby": 19,
+      "otherPitch": 20
+    },
+    "precision": 0.7050359712230215,
+    "recall": 0.8270042194092827,
+    "f1": 0.7611650485436894,
+    "loosePrecision": 0.7517985611510791,
+    "looseRecall": 0.8818565400843882,
+    "looseF1": 0.8116504854368932,
+    "onset": {
+      "median": 0.0070607709750567516,
+      "meanAbs": 0.009742209264658236,
+      "p90": 0.020760090702948375,
+      "signedMedian": -0.005351473922902472
+    },
+    "seconds": 104.57972789115647
+  },
+  "clips": [
+    {
+      "type": "single-line",
+      "id": "low-riff",
+      "summary": "E minor riff on the low strings",
+      "duration": 5.029999999999999,
+      "range": {
+        "min": 40,
+        "max": 57
+      },
+      "truth": 8,
+      "detected": 12,
+      "truePositives": 8,
+      "falsePositives": 4,
+      "falseNegatives": 0,
+      "precision": 0.6666666666666666,
+      "recall": 1,
+      "f1": 0.8,
+      "loosePrecision": 0.6666666666666666,
+      "looseRecall": 1,
+      "looseF1": 0.8,
+      "lateSamePitch": 0,
+      "absent": 0,
+      "onset": {
+        "median": 0.005260770975056728,
+        "meanAbs": 0.008774149659863992,
+        "p90": 0.03089297052154194,
+        "signedMedian": -0.004430385487528721
+      },
+      "extras": {
+        "samePitch": 0,
+        "octave": 2,
+        "noNearby": 0,
+        "otherPitch": 2
+      },
+      "missed": [],
+      "extra": [
+        {
+          "midi": 52,
+          "start": 3.1127578231292516,
+          "end": 3.263687528344671
+        },
+        {
+          "midi": 79,
+          "start": 3.0895378684807255,
+          "end": 3.228857596371882
+        },
+        {
+          "midi": 55,
+          "start": 0.8475283446712019,
+          "end": 1.242267573696145
+        },
+        {
+          "midi": 52,
+          "start": 0.3947392290249433,
+          "end": 0.8359183673469388
+        }
+      ]
+    },
+    {
+      "type": "single-line",
+      "id": "high-melody",
+      "summary": "A minor melody up the high e string",
+      "duration": 5,
+      "range": {
+        "min": 64,
+        "max": 76
+      },
+      "truth": 11,
+      "detected": 16,
+      "truePositives": 9,
+      "falsePositives": 7,
+      "falseNegatives": 2,
+      "precision": 0.5625,
+      "recall": 0.8181818181818182,
+      "f1": 0.6666666666666666,
+      "loosePrecision": 0.5625,
+      "looseRecall": 0.8181818181818182,
+      "looseF1": 0.6666666666666666,
+      "lateSamePitch": 0,
+      "absent": 2,
+      "onset": {
+        "median": 0.004430385487528277,
+        "meanAbs": 0.006196825396825454,
+        "p90": 0.016870748299319727,
+        "signedMedian": -0.004430385487528277
+      },
+      "extras": {
+        "samePitch": 0,
+        "octave": 1,
+        "noNearby": 0,
+        "otherPitch": 6
+      },
+      "missed": [
+        {
+          "midi": 72,
+          "start": 1.6,
+          "end": 2.1
+        },
+        {
+          "midi": 71,
+          "start": 3.2,
+          "end": 3.7
+        }
+      ],
+      "extra": [
+        {
+          "midi": 71,
+          "start": 3.507497052154195,
+          "end": 3.7513065759637185
+        },
+        {
+          "midi": 72,
+          "start": 3.194027664399093,
+          "end": 3.4494471655328796
+        },
+        {
+          "midi": 74,
+          "start": 2.892168253968254,
+          "end": 3.1243678004535145
+        },
+        {
+          "midi": 71,
+          "start": 1.6021768707482993,
+          "end": 1.8343764172335602
+        },
+        {
+          "midi": 64,
+          "start": 0.6965986394557823,
+          "end": 0.9868480725623583
+        },
+        {
+          "midi": 72,
+          "start": 1.8343764172335602,
+          "end": 2.1026897959183675
+        },
+        {
+          "midi": 88,
+          "start": 2.323279365079365,
+          "end": 2.4625990929705215
+        }
+      ]
+    },
+    {
+      "type": "fast-line",
+      "id": "e-pentatonic",
+      "summary": "E minor pentatonic up and down the high e string",
+      "duration": 3.05,
+      "range": {
+        "min": 64,
+        "max": 76
+      },
+      "truth": 11,
+      "detected": 13,
+      "truePositives": 9,
+      "falsePositives": 4,
+      "falseNegatives": 2,
+      "precision": 0.6923076923076923,
+      "recall": 0.8181818181818182,
+      "f1": 0.7500000000000001,
+      "loosePrecision": 0.6923076923076923,
+      "looseRecall": 0.8181818181818182,
+      "looseF1": 0.7500000000000001,
+      "lateSamePitch": 0,
+      "absent": 2,
+      "onset": {
+        "median": 0.004671201814059001,
+        "meanAbs": 0.008007054673721358,
+        "p90": 0.02848072562358278,
+        "signedMedian": -0.004671201814059001
+      },
+      "extras": {
+        "samePitch": 3,
+        "octave": 0,
+        "noNearby": 0,
+        "otherPitch": 1
+      },
+      "missed": [
+        {
+          "midi": 71,
+          "start": 1.17,
+          "end": 1.52
+        },
+        {
+          "midi": 69,
+          "start": 1.28,
+          "end": 1.63
+        }
+      ],
+      "extra": [
+        {
+          "midi": 69,
+          "start": 1.3815873015873017,
+          "end": 1.6718367346938776
+        },
+        {
+          "midi": 71,
+          "start": 1.2770975056689342,
+          "end": 1.497687074829932
+        },
+        {
+          "midi": 71,
+          "start": 1.0565079365079366,
+          "end": 1.2770975056689342
+        },
+        {
+          "midi": 64,
+          "start": 0.615328798185941,
+          "end": 0.8126984126984127
+        }
+      ]
+    },
+    {
+      "type": "fast-line",
+      "id": "a-minor-run",
+      "summary": "Three-notes-per-string A minor run",
+      "duration": 3.88,
+      "range": {
+        "min": 62,
+        "max": 81
+      },
+      "truth": 23,
+      "detected": 22,
+      "truePositives": 16,
+      "falsePositives": 6,
+      "falseNegatives": 7,
+      "precision": 0.7272727272727273,
+      "recall": 0.6956521739130435,
+      "f1": 0.711111111111111,
+      "loosePrecision": 0.8636363636363636,
+      "looseRecall": 0.8260869565217391,
+      "looseF1": 0.8444444444444444,
+      "lateSamePitch": 3,
+      "absent": 4,
+      "onset": {
+        "median": 0.005532879818594072,
+        "meanAbs": 0.006683333333333336,
+        "p90": 0.014172335600906916,
+        "signedMedian": -0.0054421768707482165
+      },
+      "extras": {
+        "samePitch": 3,
+        "octave": 1,
+        "noNearby": 0,
+        "otherPitch": 2
+      },
+      "missed": [
+        {
+          "midi": 64,
+          "start": 0.49,
+          "end": 0.79
+        },
+        {
+          "midi": 71,
+          "start": 0.94,
+          "end": 1.24
+        },
+        {
+          "midi": 74,
+          "start": 1.66,
+          "end": 1.96
+        },
+        {
+          "midi": 71,
+          "start": 1.8399999999999999,
+          "end": 2.1399999999999997
+        },
+        {
+          "midi": 69,
+          "start": 2.02,
+          "end": 2.32
+        },
+        {
+          "midi": 67,
+          "start": 2.11,
+          "end": 2.4099999999999997
+        },
+        {
+          "midi": 65,
+          "start": 2.2,
+          "end": 2.5
+        }
+      ],
+      "extra": [
+        {
+          "midi": 67,
+          "start": 2.1955696145124715,
+          "end": 2.369719274376417
+        },
+        {
+          "midi": 69,
+          "start": 2.1026897959183675,
+          "end": 2.334889342403628
+        },
+        {
+          "midi": 74,
+          "start": 1.7531065759637188,
+          "end": 1.9620861678004535
+        },
+        {
+          "midi": 62,
+          "start": 0.5804988662131519,
+          "end": 0.7546485260770975
+        },
+        {
+          "midi": 84,
+          "start": 0.5688888888888889,
+          "end": 0.7198185941043084
+        },
+        {
+          "midi": 76,
+          "start": 0.47600907029478456,
+          "end": 0.6501587301587302
+        }
+      ]
+    },
+    {
+      "type": "repeated-notes",
+      "id": "open-a",
+      "summary": "Open A at 0.32 s intervals",
+      "duration": 5.12,
+      "range": {
+        "min": 45,
+        "max": 45
+      },
+      "truth": 12,
+      "detected": 14,
+      "truePositives": 12,
+      "falsePositives": 2,
+      "falseNegatives": 0,
+      "precision": 0.8571428571428571,
+      "recall": 1,
+      "f1": 0.923076923076923,
+      "loosePrecision": 0.8571428571428571,
+      "looseRecall": 1,
+      "looseF1": 0.923076923076923,
+      "lateSamePitch": 0,
+      "absent": 0,
+      "onset": {
+        "median": 0.004702494331065843,
+        "meanAbs": 0.005211904761904737,
+        "p90": 0.009781859410431082,
+        "signedMedian": -0.0018000000000002458
+      },
+      "extras": {
+        "samePitch": 0,
+        "octave": 1,
+        "noNearby": 0,
+        "otherPitch": 1
+      },
+      "missed": [],
+      "extra": [
+        {
+          "midi": 81,
+          "start": 2.950218140589569,
+          "end": 3.1127578231292516
+        },
+        {
+          "midi": 57,
+          "start": 2.950218140589569,
+          "end": 3.217247619047619
+        }
+      ]
+    },
+    {
+      "type": "repeated-notes",
+      "id": "b3",
+      "summary": "B3 at 0.24 s intervals",
+      "duration": 4.199999999999999,
+      "range": {
+        "min": 59,
+        "max": 59
+      },
+      "truth": 12,
+      "detected": 13,
+      "truePositives": 12,
+      "falsePositives": 1,
+      "falseNegatives": 0,
+      "precision": 0.9230769230769231,
+      "recall": 1,
+      "f1": 0.9600000000000001,
+      "loosePrecision": 0.9230769230769231,
+      "looseRecall": 1,
+      "looseF1": 0.9600000000000001,
+      "lateSamePitch": 0,
+      "absent": 0,
+      "onset": {
+        "median": 0.004521088435374132,
+        "meanAbs": 0.0048769841269840864,
+        "p90": 0.008512018140589106,
+        "signedMedian": -0.0014512471655329096
+      },
+      "extras": {
+        "samePitch": 0,
+        "octave": 1,
+        "noNearby": 0,
+        "otherPitch": 0
+      },
+      "missed": [],
+      "extra": [
+        {
+          "midi": 71,
+          "start": 1.3583673469387756,
+          "end": 1.555736961451247
+        }
+      ]
+    },
+    {
+      "type": "open-chords",
+      "id": "g-c-d-g",
+      "summary": "G, C, D, G",
+      "duration": 8.899999999999999,
+      "range": {
+        "min": 43,
+        "max": 67
+      },
+      "truth": 21,
+      "detected": 23,
+      "truePositives": 13,
+      "falsePositives": 10,
+      "falseNegatives": 8,
+      "precision": 0.5652173913043478,
+      "recall": 0.6190476190476191,
+      "f1": 0.5909090909090909,
+      "loosePrecision": 0.7391304347826086,
+      "looseRecall": 0.8095238095238095,
+      "looseF1": 0.7727272727272727,
+      "lateSamePitch": 4,
+      "absent": 4,
+      "onset": {
+        "median": 0.011550566893424374,
+        "meanAbs": 0.012751473922902571,
+        "p90": 0.02555011337868507,
+        "signedMedian": -0.0104308390022676
+      },
+      "extras": {
+        "samePitch": 4,
+        "octave": 2,
+        "noNearby": 4,
+        "otherPitch": 0
+      },
+      "missed": [
+        {
+          "midi": 47,
+          "start": 0.42000000000000004,
+          "end": 1.92
+        },
+        {
+          "midi": 55,
+          "start": 0.46,
+          "end": 1.96
+        },
+        {
+          "midi": 59,
+          "start": 0.48000000000000004,
+          "end": 1.98
+        },
+        {
+          "midi": 52,
+          "start": 2.24,
+          "end": 3.74
+        },
+        {
+          "midi": 60,
+          "start": 2.2800000000000002,
+          "end": 3.7800000000000002
+        },
+        {
+          "midi": 43,
+          "start": 5.8,
+          "end": 7.3
+        },
+        {
+          "midi": 47,
+          "start": 5.819999999999999,
+          "end": 7.319999999999999
+        },
+        {
+          "midi": 59,
+          "start": 5.88,
+          "end": 7.38
+        }
+      ],
+      "extra": [
+        {
+          "midi": 47,
+          "start": 5.877216326530612,
+          "end": 7.469067120181406
+        },
+        {
+          "midi": 43,
+          "start": 5.865606349206349,
+          "end": 7.469067120181406
+        },
+        {
+          "midi": 52,
+          "start": 2.3000594104308387,
+          "end": 3.8790163265306123
+        },
+        {
+          "midi": 72,
+          "start": 2.26522947845805,
+          "end": 2.5438689342403626
+        },
+        {
+          "midi": 43,
+          "start": 1.6486167800453515,
+          "end": 1.986590022675737
+        },
+        {
+          "midi": 47,
+          "start": 0.4876190476190476,
+          "end": 2.067859863945578
+        },
+        {
+          "midi": 62,
+          "start": 0.4295691609977324,
+          "end": 0.9752380952380952
+        },
+        {
+          "midi": 55,
+          "start": 1.9156462585034013,
+          "end": 2.067859863945578
+        },
+        {
+          "midi": 67,
+          "start": 1.2190476190476192,
+          "end": 1.7182766439909296
+        },
+        {
+          "midi": 62,
+          "start": 5.389597278911564,
+          "end": 5.610186848072562
+        }
+      ]
+    },
+    {
+      "type": "open-chords",
+      "id": "em-c-g-d-am",
+      "summary": "Em, C, G, D, Am",
+      "duration": 11.1,
+      "range": {
+        "min": 40,
+        "max": 67
+      },
+      "truth": 26,
+      "detected": 24,
+      "truePositives": 21,
+      "falsePositives": 3,
+      "falseNegatives": 5,
+      "precision": 0.875,
+      "recall": 0.8076923076923077,
+      "f1": 0.8400000000000001,
+      "loosePrecision": 0.9166666666666666,
+      "looseRecall": 0.8461538461538461,
+      "looseF1": 0.8799999999999999,
+      "lateSamePitch": 1,
+      "absent": 4,
+      "onset": {
+        "median": 0.013500680272108934,
+        "meanAbs": 0.01590214879602621,
+        "p90": 0.03365079365079365,
+        "signedMedian": -0.00833061224489784
+      },
+      "extras": {
+        "samePitch": 1,
+        "octave": 1,
+        "noNearby": 1,
+        "otherPitch": 0
+      },
+      "missed": [
+        {
+          "midi": 59,
+          "start": 0.48000000000000004,
+          "end": 1.98
+        },
+        {
+          "midi": 52,
+          "start": 2.34,
+          "end": 3.84
+        },
+        {
+          "midi": 60,
+          "start": 2.38,
+          "end": 3.88
+        },
+        {
+          "midi": 59,
+          "start": 4.28,
+          "end": 5.78
+        },
+        {
+          "midi": 64,
+          "start": 8.1,
+          "end": 9.6
+        }
+      ],
+      "extra": [
+        {
+          "midi": 52,
+          "start": 2.392939229024943,
+          "end": 3.9718961451247163
+        },
+        {
+          "midi": 72,
+          "start": 2.369719274376417,
+          "end": 2.625138775510204
+        },
+        {
+          "midi": 67,
+          "start": 4.925198185941043,
+          "end": 5.099347845804989
+        }
+      ]
+    },
+    {
+      "type": "power-chords",
+      "id": "e-a-d-g",
+      "summary": "E5, A5, D5, G5",
+      "duration": 6.48,
+      "range": {
+        "min": 40,
+        "max": 62
+      },
+      "truth": 8,
+      "detected": 12,
+      "truePositives": 8,
+      "falsePositives": 4,
+      "falseNegatives": 0,
+      "precision": 0.6666666666666666,
+      "recall": 1,
+      "f1": 0.8,
+      "loosePrecision": 0.6666666666666666,
+      "looseRecall": 1,
+      "looseF1": 0.8,
+      "lateSamePitch": 0,
+      "absent": 0,
+      "onset": {
+        "median": 0.00851201814058955,
+        "meanAbs": 0.010953174603174604,
+        "p90": 0.0353006802721092,
+        "signedMedian": -0.003690702947845459
+      },
+      "extras": {
+        "samePitch": 0,
+        "octave": 2,
+        "noNearby": 1,
+        "otherPitch": 1
+      },
+      "missed": [],
+      "extra": [
+        {
+          "midi": 83,
+          "start": 4.367919274376417,
+          "end": 4.518848979591836
+        },
+        {
+          "midi": 52,
+          "start": 0.40634920634920635,
+          "end": 0.7894784580498866
+        },
+        {
+          "midi": 43,
+          "start": 4.437579138321995,
+          "end": 5.1341777777777775
+        },
+        {
+          "midi": 52,
+          "start": 0.9171882086167801,
+          "end": 1.3931972789115645
+        }
+      ]
+    },
+    {
+      "type": "power-chords",
+      "id": "chromatic",
+      "summary": "E5 shape up the low E string",
+      "duration": 6.22,
+      "range": {
+        "min": 40,
+        "max": 52
+      },
+      "truth": 12,
+      "detected": 17,
+      "truePositives": 12,
+      "falsePositives": 5,
+      "falseNegatives": 0,
+      "precision": 0.7058823529411765,
+      "recall": 1,
+      "f1": 0.8275862068965517,
+      "loosePrecision": 0.7058823529411765,
+      "looseRecall": 1,
+      "looseF1": 0.8275862068965517,
+      "lateSamePitch": 0,
+      "absent": 0,
+      "onset": {
+        "median": 0.009101587301587166,
+        "meanAbs": 0.01028775510204081,
+        "p90": 0.01795918367346938,
+        "signedMedian": -0.004172335600906907
+      },
+      "extras": {
+        "samePitch": 0,
+        "octave": 2,
+        "noNearby": 3,
+        "otherPitch": 0
+      },
+      "missed": [],
+      "extra": [
+        {
+          "midi": 52,
+          "start": 5.006468027210884,
+          "end": 5.203837641723355
+        },
+        {
+          "midi": 54,
+          "start": 2.009809977324263,
+          "end": 2.1839596371882086
+        },
+        {
+          "midi": 48,
+          "start": 1.811156462585034,
+          "end": 1.9504761904761905
+        },
+        {
+          "midi": 52,
+          "start": 0.40634920634920635,
+          "end": 1.0797278911564625
+        },
+        {
+          "midi": 66,
+          "start": 2.2420095238095237,
+          "end": 2.4974290249433104
+        }
+      ]
+    },
+    {
+      "type": "arpeggios",
+      "id": "em",
+      "summary": "E minor arpeggio, every note left ringing",
+      "duration": 4.5600000000000005,
+      "range": {
+        "min": 40,
+        "max": 67
+      },
+      "truth": 8,
+      "detected": 11,
+      "truePositives": 7,
+      "falsePositives": 4,
+      "falseNegatives": 1,
+      "precision": 0.6363636363636364,
+      "recall": 0.875,
+      "f1": 0.7368421052631579,
+      "loosePrecision": 0.6363636363636364,
+      "looseRecall": 0.875,
+      "looseF1": 0.7368421052631579,
+      "lateSamePitch": 0,
+      "absent": 1,
+      "onset": {
+        "median": 0.005351473922902472,
+        "meanAbs": 0.010573372206025231,
+        "p90": 0.045941043083900346,
+        "signedMedian": -0.005351473922902472
+      },
+      "extras": {
+        "samePitch": 0,
+        "octave": 2,
+        "noNearby": 2,
+        "otherPitch": 0
+      },
+      "missed": [
+        {
+          "midi": 59,
+          "start": 1.12,
+          "end": 2.52
+        }
+      ],
+      "extra": [
+        {
+          "midi": 64,
+          "start": 0.7546485260770975,
+          "end": 1.2887074829931973
+        },
+        {
+          "midi": 52,
+          "start": 0.3947392290249433,
+          "end": 0.7546485260770975
+        },
+        {
+          "midi": 59,
+          "start": 1.9981999999999998,
+          "end": 2.6019188208616777
+        },
+        {
+          "midi": 67,
+          "start": 2.3813292517006803,
+          "end": 2.91538820861678
+        }
+      ]
+    },
+    {
+      "type": "arpeggios",
+      "id": "c-to-g",
+      "summary": "C then G arpeggios",
+      "duration": 4.9,
+      "range": {
+        "min": 43,
+        "max": 72
+      },
+      "truth": 12,
+      "detected": 18,
+      "truePositives": 10,
+      "falsePositives": 8,
+      "falseNegatives": 2,
+      "precision": 0.5555555555555556,
+      "recall": 0.8333333333333334,
+      "f1": 0.6666666666666667,
+      "loosePrecision": 0.5555555555555556,
+      "looseRecall": 0.8333333333333334,
+      "looseF1": 0.6666666666666667,
+      "lateSamePitch": 0,
+      "absent": 2,
+      "onset": {
+        "median": 0.006802721088435382,
+        "meanAbs": 0.008834467120181405,
+        "p90": 0.016870748299319727,
+        "signedMedian": -0.006712018140589526
+      },
+      "extras": {
+        "samePitch": 0,
+        "octave": 5,
+        "noNearby": 2,
+        "otherPitch": 1
+      },
+      "missed": [
+        {
+          "midi": 62,
+          "start": 2.04,
+          "end": 3.24
+        },
+        {
+          "midi": 67,
+          "start": 2.2,
+          "end": 3.4000000000000004
+        }
+      ],
+      "extra": [
+        {
+          "midi": 55,
+          "start": 2.1839596371882086,
+          "end": 3.0779278911564627
+        },
+        {
+          "midi": 60,
+          "start": 1.4048072562358276,
+          "end": 1.8808163265306121
+        },
+        {
+          "midi": 60,
+          "start": 1.195827664399093,
+          "end": 1.4048072562358276
+        },
+        {
+          "midi": 55,
+          "start": 1.0332879818594105,
+          "end": 1.3931972789115645
+        },
+        {
+          "midi": 48,
+          "start": 0.7198185941043084,
+          "end": 1.6950566893424037
+        },
+        {
+          "midi": 67,
+          "start": 2.973438095238095,
+          "end": 3.507497052154195
+        },
+        {
+          "midi": 62,
+          "start": 2.636748752834467,
+          "end": 3.3565673469387756
+        },
+        {
+          "midi": 84,
+          "start": 1.1609977324263039,
+          "end": 1.3003174603174603
+        }
+      ]
+    },
+    {
+      "type": "high-register",
+      "id": "e-string-12th",
+      "summary": "E5 to A5 on the high e string",
+      "duration": 3.65,
+      "range": {
+        "min": 76,
+        "max": 81
+      },
+      "truth": 7,
+      "detected": 9,
+      "truePositives": 7,
+      "falsePositives": 2,
+      "falseNegatives": 0,
+      "precision": 0.7777777777777778,
+      "recall": 1,
+      "f1": 0.8750000000000001,
+      "loosePrecision": 0.7777777777777778,
+      "looseRecall": 1,
+      "looseF1": 0.8750000000000001,
+      "lateSamePitch": 0,
+      "absent": 0,
+      "onset": {
+        "median": 0.007573696145124709,
+        "meanAbs": 0.007791966310333647,
+        "p90": 0.013151927437641708,
+        "signedMedian": -0.007573696145124709
+      },
+      "extras": {
+        "samePitch": 0,
+        "octave": 1,
+        "noNearby": 0,
+        "otherPitch": 1
+      },
+      "missed": [],
+      "extra": [
+        {
+          "midi": 78,
+          "start": 2.1955696145124715,
+          "end": 2.334889342403628
+        },
+        {
+          "midi": 88,
+          "start": 2.1839596371882086,
+          "end": 2.450989115646258
+        }
+      ]
+    },
+    {
+      "type": "high-register",
+      "id": "b-and-e",
+      "summary": "B and high e around the 12th fret",
+      "duration": 3.34,
+      "range": {
+        "min": 71,
+        "max": 81
+      },
+      "truth": 8,
+      "detected": 9,
+      "truePositives": 7,
+      "falsePositives": 2,
+      "falseNegatives": 1,
+      "precision": 0.7777777777777778,
+      "recall": 0.875,
+      "f1": 0.823529411764706,
+      "loosePrecision": 0.7777777777777778,
+      "looseRecall": 0.875,
+      "looseF1": 0.823529411764706,
+      "lateSamePitch": 0,
+      "absent": 1,
+      "onset": {
+        "median": 0.004081632653061273,
+        "meanAbs": 0.006724975704567545,
+        "p90": 0.016870748299319727,
+        "signedMedian": -0.004081632653061273
+      },
+      "extras": {
+        "samePitch": 0,
+        "octave": 0,
+        "noNearby": 0,
+        "otherPitch": 2
+      },
+      "missed": [
+        {
+          "midi": 79,
+          "start": 1.72,
+          "end": 2.12
+        }
+      ],
+      "extra": [
+        {
+          "midi": 78,
+          "start": 1.7298866213151927,
+          "end": 1.8808163265306121
+        },
+        {
+          "midi": 79,
+          "start": 1.8808163265306121,
+          "end": 2.1142997732426303
+        }
+      ]
+    },
+    {
+      "type": "mixed",
+      "id": "bass-and-chords",
+      "summary": "Low roots under three-note stabs",
+      "duration": 6.1000000000000005,
+      "range": {
+        "min": 40,
+        "max": 67
+      },
+      "truth": 13,
+      "detected": 16,
+      "truePositives": 12,
+      "falsePositives": 4,
+      "falseNegatives": 1,
+      "precision": 0.75,
+      "recall": 0.9230769230769231,
+      "f1": 0.8275862068965517,
+      "loosePrecision": 0.75,
+      "looseRecall": 0.9230769230769231,
+      "looseF1": 0.8275862068965517,
+      "lateSamePitch": 0,
+      "absent": 1,
+      "onset": {
+        "median": 0.009770521541950572,
+        "meanAbs": 0.010541912320483774,
+        "p90": 0.018492063492063338,
+        "signedMedian": -0.009433106575963857
+      },
+      "extras": {
+        "samePitch": 0,
+        "octave": 4,
+        "noNearby": 0,
+        "otherPitch": 0
+      },
+      "missed": [
+        {
+          "midi": 67,
+          "start": 3.475,
+          "end": 3.975
+        }
+      ],
+      "extra": [
+        {
+          "midi": 52,
+          "start": 3.9963999999999995,
+          "end": 4.170549659863945
+        },
+        {
+          "midi": 45,
+          "start": 2.2768394557823126,
+          "end": 2.7064086167800454
+        },
+        {
+          "midi": 52,
+          "start": 1.0565079365079366,
+          "end": 1.4164172335600906
+        },
+        {
+          "midi": 52,
+          "start": 0.3947392290249433,
+          "end": 1.0565079365079366
+        }
+      ]
+    },
+    {
+      "type": "mixed",
+      "id": "bass-and-melody",
+      "summary": "A walking bass with a top-line melody",
+      "duration": 6.25,
+      "range": {
+        "min": 40,
+        "max": 62
+      },
+      "truth": 12,
+      "detected": 18,
+      "truePositives": 12,
+      "falsePositives": 6,
+      "falseNegatives": 0,
+      "precision": 0.6666666666666666,
+      "recall": 1,
+      "f1": 0.8,
+      "loosePrecision": 0.6666666666666666,
+      "looseRecall": 1,
+      "looseF1": 0.8,
+      "lateSamePitch": 0,
+      "absent": 0,
+      "onset": {
+        "median": 0.004370975056689375,
+        "meanAbs": 0.004857180650037836,
+        "p90": 0.0089201814058959,
+        "signedMedian": -0.004172335600906907
+      },
+      "extras": {
+        "samePitch": 0,
+        "octave": 2,
+        "noNearby": 1,
+        "otherPitch": 3
+      },
+      "missed": [],
+      "extra": [
+        {
+          "midi": 62,
+          "start": 4.495629024943311,
+          "end": 4.79748843537415
+        },
+        {
+          "midi": 62,
+          "start": 3.9963999999999995,
+          "end": 4.158939682539683
+        },
+        {
+          "midi": 64,
+          "start": 2.091079818594104,
+          "end": 2.346499319727891
+        },
+        {
+          "midi": 52,
+          "start": 0.893968253968254,
+          "end": 1.2887074829931973
+        },
+        {
+          "midi": 52,
+          "start": 0.3947392290249433,
+          "end": 0.893968253968254
+        },
+        {
+          "midi": 62,
+          "start": 4.321479365079365,
+          "end": 4.484019047619047
+        }
+      ]
+    },
+    {
+      "type": "full-chords",
+      "id": "f-bm-g",
+      "summary": "F, Bm and G barre chords",
+      "duration": 8.399999999999999,
+      "range": {
+        "min": 41,
+        "max": 67
+      },
+      "truth": 17,
+      "detected": 17,
+      "truePositives": 10,
+      "falsePositives": 7,
+      "falseNegatives": 7,
+      "precision": 0.5882352941176471,
+      "recall": 0.5882352941176471,
+      "f1": 0.5882352941176471,
+      "loosePrecision": 0.8235294117647058,
+      "looseRecall": 0.8235294117647058,
+      "looseF1": 0.8235294117647058,
+      "lateSamePitch": 4,
+      "absent": 3,
+      "onset": {
+        "median": 0.0104308390022676,
+        "meanAbs": 0.013327392290249419,
+        "p90": 0.021238548752834152,
+        "signedMedian": -0.005260770975056728
+      },
+      "extras": {
+        "samePitch": 4,
+        "octave": 0,
+        "noNearby": 3,
+        "otherPitch": 0
+      },
+      "missed": [
+        {
+          "midi": 48,
+          "start": 0.42000000000000004,
+          "end": 2.22
+        },
+        {
+          "midi": 60,
+          "start": 0.48000000000000004,
+          "end": 2.2800000000000002
+        },
+        {
+          "midi": 65,
+          "start": 0.5,
+          "end": 2.3
+        },
+        {
+          "midi": 54,
+          "start": 2.74,
+          "end": 4.54
+        },
+        {
+          "midi": 66,
+          "start": 2.8000000000000003,
+          "end": 4.6000000000000005
+        },
+        {
+          "midi": 43,
+          "start": 5,
+          "end": 6.8
+        },
+        {
+          "midi": 62,
+          "start": 5.08,
+          "end": 6.88
+        }
+      ],
+      "extra": [
+        {
+          "midi": 59,
+          "start": 6.563488888888889,
+          "end": 6.9582281179138326
+        },
+        {
+          "midi": 43,
+          "start": 5.076127891156462,
+          "end": 7.004668027210885
+        },
+        {
+          "midi": 54,
+          "start": 2.7992884353741494,
+          "end": 4.6813886621315195
+        },
+        {
+          "midi": 48,
+          "start": 0.47600907029478456,
+          "end": 2.3813292517006803
+        },
+        {
+          "midi": 65,
+          "start": 0.4295691609977324,
+          "end": 2.1491297052154192
+        },
+        {
+          "midi": 55,
+          "start": 6.238409523809524,
+          "end": 6.935008163265306
+        },
+        {
+          "midi": 53,
+          "start": 1.474467120181406,
+          "end": 1.8692063492063493
+        }
+      ]
+    },
+    {
+      "type": "full-chords",
+      "id": "g-c-d-barre",
+      "summary": "G, C and D barre chords",
+      "duration": 8.399999999999999,
+      "range": {
+        "min": 43,
+        "max": 69
+      },
+      "truth": 16,
+      "detected": 14,
+      "truePositives": 11,
+      "falsePositives": 3,
+      "falseNegatives": 5,
+      "precision": 0.7857142857142857,
+      "recall": 0.6875,
+      "f1": 0.7333333333333334,
+      "loosePrecision": 0.8571428571428571,
+      "looseRecall": 0.75,
+      "looseF1": 0.7999999999999999,
+      "lateSamePitch": 1,
+      "absent": 4,
+      "onset": {
+        "median": 0.0077378684807252185,
+        "meanAbs": 0.017328385899814395,
+        "p90": 0.04767845804988635,
+        "signedMedian": -0.00393151927437696
+      },
+      "extras": {
+        "samePitch": 1,
+        "octave": 0,
+        "noNearby": 2,
+        "otherPitch": 0
+      },
+      "missed": [
+        {
+          "midi": 50,
+          "start": 0.42000000000000004,
+          "end": 2.22
+        },
+        {
+          "midi": 62,
+          "start": 0.48000000000000004,
+          "end": 2.2800000000000002
+        },
+        {
+          "midi": 67,
+          "start": 0.5,
+          "end": 2.3
+        },
+        {
+          "midi": 67,
+          "start": 2.8000000000000003,
+          "end": 4.6000000000000005
+        },
+        {
+          "midi": 69,
+          "start": 5.1,
+          "end": 6.8999999999999995
+        }
+      ],
+      "extra": [
+        {
+          "midi": 66,
+          "start": 6.563488888888889,
+          "end": 6.900178231292517
+        },
+        {
+          "midi": 50,
+          "start": 0.47600907029478456,
+          "end": 2.369719274376417
+        },
+        {
+          "midi": 62,
+          "start": 6.49382902494331,
+          "end": 6.865348299319728
+        }
+      ]
+    }
+  ],
+  "examples": [
+    {
+      "clip": "single-line/high-melody",
+      "kind": "missed",
+      "midi": 72,
+      "start": 1.6
+    },
+    {
+      "clip": "single-line/high-melody",
+      "kind": "missed",
+      "midi": 71,
+      "start": 3.2
+    },
+    {
+      "clip": "fast-line/e-pentatonic",
+      "kind": "missed",
+      "midi": 71,
+      "start": 1.17
+    },
+    {
+      "clip": "fast-line/e-pentatonic",
+      "kind": "missed",
+      "midi": 69,
+      "start": 1.28
+    },
+    {
+      "clip": "fast-line/a-minor-run",
+      "kind": "missed",
+      "midi": 64,
+      "start": 0.49
+    },
+    {
+      "clip": "fast-line/a-minor-run",
+      "kind": "missed",
+      "midi": 71,
+      "start": 0.94
+    },
+    {
+      "clip": "fast-line/a-minor-run",
+      "kind": "missed",
+      "midi": 74,
+      "start": 1.66
+    },
+    {
+      "clip": "fast-line/a-minor-run",
+      "kind": "missed",
+      "midi": 71,
+      "start": 1.8399999999999999
+    },
+    {
+      "clip": "fast-line/a-minor-run",
+      "kind": "missed",
+      "midi": 69,
+      "start": 2.02
+    },
+    {
+      "clip": "fast-line/a-minor-run",
+      "kind": "missed",
+      "midi": 67,
+      "start": 2.11
+    },
+    {
+      "clip": "fast-line/a-minor-run",
+      "kind": "missed",
+      "midi": 65,
+      "start": 2.2
+    },
+    {
+      "clip": "open-chords/g-c-d-g",
+      "kind": "missed",
+      "midi": 47,
+      "start": 0.42000000000000004
+    },
+    {
+      "clip": "open-chords/g-c-d-g",
+      "kind": "missed",
+      "midi": 55,
+      "start": 0.46
+    },
+    {
+      "clip": "open-chords/g-c-d-g",
+      "kind": "missed",
+      "midi": 59,
+      "start": 0.48000000000000004
+    },
+    {
+      "clip": "open-chords/g-c-d-g",
+      "kind": "missed",
+      "midi": 52,
+      "start": 2.24
+    },
+    {
+      "clip": "open-chords/g-c-d-g",
+      "kind": "missed",
+      "midi": 60,
+      "start": 2.2800000000000002
+    },
+    {
+      "clip": "open-chords/g-c-d-g",
+      "kind": "missed",
+      "midi": 43,
+      "start": 5.8
+    },
+    {
+      "clip": "open-chords/g-c-d-g",
+      "kind": "missed",
+      "midi": 47,
+      "start": 5.819999999999999
+    },
+    {
+      "clip": "single-line/low-riff",
+      "kind": "extra",
+      "midi": 52,
+      "start": 3.1127578231292516
+    },
+    {
+      "clip": "single-line/low-riff",
+      "kind": "extra",
+      "midi": 79,
+      "start": 3.0895378684807255
+    },
+    {
+      "clip": "single-line/low-riff",
+      "kind": "extra",
+      "midi": 55,
+      "start": 0.8475283446712019
+    },
+    {
+      "clip": "single-line/low-riff",
+      "kind": "extra",
+      "midi": 52,
+      "start": 0.3947392290249433
+    },
+    {
+      "clip": "single-line/high-melody",
+      "kind": "extra",
+      "midi": 71,
+      "start": 3.507497052154195
+    },
+    {
+      "clip": "single-line/high-melody",
+      "kind": "extra",
+      "midi": 72,
+      "start": 3.194027664399093
+    }
+  ]
+}

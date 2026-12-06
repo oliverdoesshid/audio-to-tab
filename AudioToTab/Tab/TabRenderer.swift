@@ -14,8 +14,8 @@ enum TabRenderer {
     static let barsPerSystem = 2
 
     /// Onsets closer together than this are one musical event, so it is also the
-    /// narrowest a column can be. It matches the arranger's chord tolerance, so a
-    /// strummed chord contributes one gap rather than four.
+    /// narrowest a column can be. It matches the arranger's default chord
+    /// tolerance, so a strummed chord contributes one gap rather than four.
     static let onsetMergeTolerance = 0.06
     /// Sparse ballads stop stretching past this, so a bar stays readable.
     static let maximumColumnDuration = 0.5

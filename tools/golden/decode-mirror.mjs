@@ -5,7 +5,8 @@
 // same decoder the app uses and compared against basic-pitch's own note list.
 // Anywhere these two disagree is a bug in the Swift port.
 
-const BINS = 88;
+// Exported so the bench cannot drift from the decoder's window geometry.
+export const BINS = 88;
 const MIDI_OFFSET = 21;
 const ONSET_THRESHOLD = 0.5;
 const FRAME_THRESHOLD = 0.3;
@@ -14,14 +15,14 @@ const ENERGY_TOLERANCE = 11;
 const LOWEST_MIDI = 40;
 const HIGHEST_MIDI = 88;
 
-const SAMPLE_RATE = 22050;
-const FFT_HOP = 256;
-const AUDIO_N_SAMPLES = 43844;
-const FRAMES_PER_WINDOW = 172;
-const OVERLAP = 30;
-const KEPT = FRAMES_PER_WINDOW - OVERLAP;
-const HOP = AUDIO_N_SAMPLES - OVERLAP * FFT_HOP;
-const PAD_FRONT = (OVERLAP * FFT_HOP) / 2;
+export const SAMPLE_RATE = 22050;
+export const FFT_HOP = 256;
+export const AUDIO_N_SAMPLES = 43844;
+export const FRAMES_PER_WINDOW = 172;
+export const OVERLAP = 30;
+export const KEPT = FRAMES_PER_WINDOW - OVERLAP;
+export const HOP = AUDIO_N_SAMPLES - OVERLAP * FFT_HOP;
+export const PAD_FRONT = (OVERLAP * FFT_HOP) / 2;
 const ANNOTATIONS_FPS = 86;
 const WINDOW_OFFSET =
   (FFT_HOP / SAMPLE_RATE) * (FRAMES_PER_WINDOW - AUDIO_N_SAMPLES / FFT_HOP) + 0.0018;

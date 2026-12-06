@@ -14,6 +14,8 @@ struct TabDocument: Identifiable, Sendable {
     let id = UUID()
     var title: String
     var engine: TranscriptionEngineInfo
+    /// Whether this tab is the full transcription or its melody line.
+    var voice: TabVoice
     var fretboard: Fretboard
     var duration: Double
     /// Length of one bar on the tab grid, derived from the song's note spacing.
@@ -42,9 +44,23 @@ struct TabDocument: Identifiable, Sendable {
 }
 
 enum TabDocumentBuilder {
-    static func build(result: TranscriptionResult, title: String, maxFret: Int) -> TabDocument {
+    static func build(
+        result: TranscriptionResult,
+        title: String,
+        maxFret: Int,
+        voice: TabVoice = .fullMix
+    ) -> TabDocument {
         let fretboard = Fretboard.standard(maxFret: maxFret)
-        let arranged = TabArranger(fretboard: fretboard).arrange(result.notes)
+        let sourceNotes = voice == .melody
+            ? MelodyExtractor.melody(from: result.notes, on: fretboard)
+            : result.notes
+        let arrangementTolerance = voice == .melody
+            ? MelodyExtractor.onsetGap
+            : TabArranger.defaultOnsetTolerance
+        let arranged = TabArranger(
+            fretboard: fretboard,
+            onsetTolerance: arrangementTolerance
+        ).arrange(sourceNotes)
 
         let duration = max(result.duration, arranged.map(\.end).max() ?? 0, 1)
         let columnDuration = TabRenderer.columnDuration(for: arranged)
@@ -67,9 +83,10 @@ enum TabDocumentBuilder {
             columnDuration: columnDuration
         )
 
+        let voiceNote = voice == .melody ? " · melody line" : ""
         let header = """
         \(title)
-        \(fretboard.tuningDescription) · \(arranged.count) notes
+        \(fretboard.tuningDescription) · \(arranged.count) notes\(voiceNote)
         Transcribed on-device with \(result.engine.name)
 
         """
@@ -80,6 +97,7 @@ enum TabDocumentBuilder {
         return TabDocument(
             title: title,
             engine: result.engine,
+            voice: voice,
             fretboard: fretboard,
             duration: duration,
             barDuration: barDuration,

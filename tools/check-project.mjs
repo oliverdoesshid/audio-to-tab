@@ -354,6 +354,187 @@ if (!readFileSync('AudioToTab/Views/HomeView.swift', 'utf8').includes('model.try
   fail('the home screen has no sample button');
 }
 
+// ------------------------------------------------------ melody voice wiring
+
+// The tab voice is a view over the decoder's note events, not a second model.
+// These checks keep the picker, the rebuild path and the extractor connected.
+const melodySource = readFileSync('AudioToTab/Tab/MelodyExtractor.swift', 'utf8');
+if (!melodySource.includes('enum TabVoice')) fail('MelodyExtractor.swift has no TabVoice');
+if (!melodySource.includes('static let onsetGap = 0.025')) {
+  fail('melody onset gap drifted from its two-frame value');
+}
+if (!melodySource.includes('static func melody(from notes: [NoteEvent], on fretboard: Fretboard)')) {
+  fail('MelodyExtractor has no note-event entry point');
+}
+if (!melodySource.includes('fretboard.isPlayable')) {
+  fail('melody never filters notes the neck cannot play');
+}
+
+const tabDocumentSource = readFileSync('AudioToTab/Tab/TabDocument.swift', 'utf8');
+if (!tabDocumentSource.includes('var voice: TabVoice')) {
+  fail('TabDocument does not record which voice it shows');
+}
+if (!tabDocumentSource.includes('voice: TabVoice = .fullMix')) {
+  fail('TabDocumentBuilder has no voice argument');
+}
+if (!tabDocumentSource.includes('MelodyExtractor.melody')) {
+  fail('TabDocumentBuilder never applies melody mode');
+}
+if (!tabDocumentSource.includes('voice: voice')) {
+  fail('TabDocument does not keep the selected voice');
+}
+
+const arrangerSource = readFileSync('AudioToTab/Tab/TabArranger.swift', 'utf8');
+if (!arrangerSource.includes('defaultOnsetTolerance = TabRenderer.onsetMergeTolerance')) {
+  fail('TabArranger no longer follows the renderer onset tolerance');
+}
+const rendererSource = readFileSync('AudioToTab/Tab/TabRenderer.swift', 'utf8');
+if (!rendererSource.includes('onsetMergeTolerance = 0.06')) {
+  fail('TabRenderer lost its onset merge tolerance');
+}
+if (!arrangerSource.includes('var onsetTolerance: Double')) {
+  fail('TabArranger cannot take a mode-specific onset tolerance');
+}
+
+const resultSource = readFileSync('AudioToTab/Views/ResultView.swift', 'utf8');
+if (!resultSource.includes('Picker("Voice"')) fail('the result screen has no voice picker');
+if (!resultSource.includes('document.voice')) fail('the voice picker does not follow the document');
+if (!resultSource.includes('model.setVoice')) fail('the voice picker is not wired to the model');
+if (!modelSource.includes('func setVoice(')) fail('AppModel cannot switch voices');
+
+const bodyOf = (source, name) => {
+  const start = source.indexOf(`func ${name}(`);
+  if (start < 0) return '';
+  const ends = ['\n    func ', '\n    private func ']
+    .map((marker) => source.indexOf(marker, start + 5))
+    .filter((index) => index >= 0);
+  const end = Math.min(...ends, source.length);
+  return source.slice(start, end);
+};
+const setVoiceBody = bodyOf(modelSource, 'setVoice');
+const rearrangeBody = bodyOf(modelSource, 'rearrange');
+const finishBody = bodyOf(modelSource, 'finish');
+if (!setVoiceBody.includes('voice: newVoice')) {
+  fail('switching voices does not rebuild the tab');
+}
+if (!rearrangeBody.includes('document?.voice')) {
+  fail('a max-fret rebuild drops the selected voice');
+}
+if (!finishBody.includes('voice: .fullMix')) {
+  fail('a new transcription does not start in the full mix');
+}
+
+const playerSource = readFileSync('AudioToTab/Playback/TabPlayer.swift', 'utf8');
+if (!playerSource.includes('prepareGeneration')) fail('TabPlayer has no stale-render guard');
+if (!playerSource.includes('generation == prepareGeneration')) {
+  fail('TabPlayer can commit audio from an older prepare');
+}
+if (!playerSource.includes('transportGeneration')) fail('TabPlayer has no stop/reset guard');
+if (!playerSource.includes('request == transportGeneration')) {
+  fail('Stop or New can be overridden by an older prepare');
+}
+const cachedStart = playerSource.indexOf('if key == loadedKey, audio != nil {');
+const cachedBlock = cachedStart < 0 ? '' : playerSource.slice(cachedStart, cachedStart + 240);
+if (!cachedBlock.includes('isPreparing = false')) {
+  fail('a cached prepare can leave the transport spinner on');
+}
+
+const validateSource = readFileSync('tools/validate.mjs', 'utf8');
+if (!validateSource.includes('const MELODY_ONSET_GAP = 0.025')) {
+  fail('the melody mirror drifted from the Swift onset gap');
+}
+
+// ------------------------------------------------------ original playback
+
+// The source file is carried through acquisition so the result can play it;
+// the transport must never have two audible clocks at once.
+const originalPlayerSource = readFileSync('AudioToTab/Playback/OriginalPlayer.swift', 'utf8');
+if (!originalPlayerSource.includes('AVAudioPlayer')) {
+  fail('OriginalPlayer does not use AVAudioPlayer');
+}
+if (!originalPlayerSource.includes('func load(url: URL)')) {
+  fail('OriginalPlayer cannot load the source file');
+}
+if (!originalPlayerSource.includes('private(set) var sourceURL: URL?')) {
+  fail('OriginalPlayer does not own its source URL');
+}
+if (!originalPlayerSource.includes('func seek(to time: Double)')) {
+  fail('OriginalPlayer cannot follow the shared playhead');
+}
+const playbackModeSource = readFileSync('AudioToTab/Playback/PlaybackMode.swift', 'utf8');
+if (!playbackModeSource.includes('case tab') || !playbackModeSource.includes('case original')) {
+  fail('PlaybackMode does not offer both transports');
+}
+const acquirerSource = readFileSync('AudioToTab/Audio/AudioAcquirer.swift', 'utf8');
+if (!acquirerSource.includes('var sourceURL: URL')) {
+  fail('AcquiredAudio drops the source file URL');
+}
+if (!acquirerSource.includes('sourceURL: url')) {
+  fail('AudioAcquirer never records the source file URL');
+}
+if (!modelSource.includes('let originalPlayer = OriginalPlayer()')) {
+  fail('AppModel has no original-audio player');
+}
+if (!modelSource.includes('var playbackTime: Double')) {
+  fail('the highlight has no shared source clock');
+}
+if (!modelSource.includes('func togglePlayback()')) {
+  fail('AppModel has no source-aware playback toggle');
+}
+if (!modelSource.includes('func prepareTab() async')) {
+  fail('the result view bypasses the model playback boundary');
+}
+if (!modelSource.includes('originalPlayer.load(url: sourceURL)')) {
+  fail('a finished transcription never loads its original audio');
+}
+if (!modelSource.includes('originalPlayer.unload()')) {
+  fail('a new import or reset leaves the old source loaded');
+}
+if (!modelSource.includes('player.seek(to: time)')) {
+  fail('switching sources does not preserve the tab position');
+}
+if (!playerSource.includes('func seek(to time: Double)')) {
+  fail('TabPlayer cannot follow a source switch');
+}
+if (!playerSource.includes('func isPrepared(for documentID: UUID)')) {
+  fail('TabPlayer cannot tell whether a buffer matches the current document');
+}
+const setPlaybackBody = bodyOf(modelSource, 'setPlaybackMode');
+if (!setPlaybackBody.includes('guard originalPlayer.isReady')) {
+  fail('switching to Original is gated on the wrong state');
+}
+if (!setPlaybackBody.includes('guard isTabPrepared, !player.isPreparing')) {
+  fail('switching to Tab can play stale synth audio');
+}
+const togglePlaybackBody = bodyOf(modelSource, 'togglePlayback');
+if (!togglePlaybackBody.includes('guard isTabPrepared, !player.isPreparing')) {
+  fail('playback can start a tab buffer that is still rendering');
+}
+if (!togglePlaybackBody.includes('guard originalPlayer.isReady')) {
+  fail('playback can start an unavailable original');
+}
+if (!playerSource.includes('guard !isPreparing, let audio')) {
+  fail('TabPlayer can play while a render is in flight');
+}
+if (!playerSource.includes('isAwaitingPlayback')) {
+  fail('TabPlayer forgets that a render interrupted playback');
+}
+if (!modelSource.includes('player.isPlaying || player.isAwaitingPlayback')) {
+  fail('a source switch cannot carry play intent across a rebuild');
+}
+if (!resultSource.includes('PlaybackMode.allCases')) {
+  fail('the result screen has no Tab/Original picker');
+}
+if (!resultSource.includes('model.playbackTime')) {
+  fail('the tab highlight does not follow the active source');
+}
+if (!resultSource.includes('model.togglePlayback')) {
+  fail('the transport is not source-aware');
+}
+if (!resultSource.includes('model.prepareTab()')) {
+  fail('the result view does not prepare through the model');
+}
+
 // ------------------------------------------------------ no link import path
 
 // The direct-URL row was removed on purpose: a field that fails on nearly every real

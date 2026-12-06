@@ -51,13 +51,13 @@ struct ResultView: View {
             }
         }
         .task(id: document.id) {
-            await model.player.prepare(notes: document.notes, duration: document.duration)
+            await model.prepareTab()
         }
     }
 
     private var activeSystem: Int? {
-        guard model.player.currentTime > 0 else { return nil }
-        return document.systemIndex(at: model.player.currentTime)
+        guard model.playbackTime > 0 else { return nil }
+        return document.systemIndex(at: model.playbackTime)
     }
 
     private var header: some View {
@@ -79,11 +79,37 @@ struct ResultView: View {
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
+
+            voicePicker
+                .padding(.top, 2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
         .padding(.top, 8)
         .padding(.bottom, 12)
+    }
+
+    /// Switching this rebuilds the tab from the stored note events; the model is
+    /// not run again. The caption says what the choice does to the line.
+    private var voicePicker: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Picker("Voice", selection: Binding(
+                get: { document.voice },
+                set: { voice in model.setVoice(voice) }
+            )) {
+                ForEach(TabVoice.allCases) { voice in
+                    Text(voice.label).tag(voice)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .accessibilityLabel("Tab voice")
+
+            Text(document.voice.detail)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private func chip(_ text: String, icon: String) -> some View {
@@ -120,40 +146,70 @@ struct ResultView: View {
         }
     }
 
+    private var sourcePicker: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Picker("Audio source", selection: Binding(
+                get: { model.playbackMode },
+                set: { mode in model.setPlaybackMode(mode) }
+            )) {
+                ForEach(PlaybackMode.allCases) { mode in
+                    Text(mode.label).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .accessibilityLabel("Audio source")
+            .disabled(!model.canSwitchPlaybackMode)
+
+            if let error = model.originalPlaybackError {
+                Text(error)
+                    .font(.caption2)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
     private var transport: some View {
-        HStack(spacing: 14) {
-            Button {
-                model.player.toggle()
-            } label: {
-                Image(systemName: model.player.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 50, height: 50)
-                    .background(Color.accentColor, in: Circle())
-            }
-            .disabled(model.player.isPreparing)
-            .opacity(model.player.isPreparing ? 0.5 : 1)
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(statusLine)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-                Text("\(TimeText.clock(model.player.currentTime)) / \(TimeText.clock(model.player.duration))")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
+        VStack(spacing: 10) {
+            if model.hasOriginalAudio {
+                sourcePicker
             }
 
-            Spacer(minLength: 0)
+            HStack(spacing: 14) {
+                Button {
+                    model.togglePlayback()
+                } label: {
+                    Image(systemName: model.isPlaybackPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 50, height: 50)
+                        .background(Color.accentColor, in: Circle())
+                }
+                .disabled(model.isPlaybackPreparing)
+                .opacity(model.isPlaybackPreparing ? 0.5 : 1)
 
-            Button {
-                model.player.stop()
-            } label: {
-                Image(systemName: "stop.fill")
-                    .font(.footnote)
-                    .frame(width: 34, height: 34)
-                    .background(Color.primary.opacity(0.08), in: Circle())
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(statusLine)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                    Text("\(TimeText.clock(model.playbackTime)) / \(TimeText.clock(model.playbackDuration))")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer(minLength: 0)
+
+                Button {
+                    model.stopPlayback()
+                } label: {
+                    Image(systemName: "stop.fill")
+                        .font(.footnote)
+                        .frame(width: 34, height: 34)
+                        .background(Color.primary.opacity(0.08), in: Circle())
+                }
+                .foregroundStyle(.secondary)
             }
-            .foregroundStyle(.secondary)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
@@ -161,8 +217,9 @@ struct ResultView: View {
     }
 
     private var statusLine: String {
-        if model.player.isPreparing { return "Rendering guitar audio…" }
-        if let chord = document.chord(at: model.player.currentTime) { return chord }
+        if model.isPlaybackPreparing { return "Rendering guitar audio…" }
+        if model.playbackMode == .original { return "Original audio" }
+        if let chord = document.chord(at: model.playbackTime) { return chord }
         return document.tuningLine
     }
 }

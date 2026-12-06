@@ -7,6 +7,7 @@ neural network running **entirely on the phone** — the audio never leaves the 
 microphone or song.mp3  ──▶  AAC/m4a or file, decoded to 22.05 kHz mono
           ──▶  Basic Pitch (Core ML, Neural Engine)
           ──▶  note events
+          ──▶  voice: full mix, or one tracked melody line
           ──▶  Viterbi string/fret assignment
           ──▶  ASCII tab + chord sheet + playable audio
 ```
@@ -29,9 +30,16 @@ microphone or song.mp3  ──▶  AAC/m4a or file, decoded to 22.05 kHz mono
 - **Lays the notes onto the fretboard.** A Viterbi pass picks string/fret positions
   that keep the hand in one place, avoid string jumps and never double up a string
   inside a chord. Notes outside the neck are dropped rather than faked.
+- **Pick a voice for a busy mix.** *Melody* keeps one tracked top line per attack and
+  drops the accompaniment, rebuilding the tab from the note events already on screen;
+  *Full mix* restores the full arrangement. Switching never runs the model again.
 - **Shows tab as tab.** Six monospaced string lines, bar lines on a grid whose
   column width follows the song's own note spacing, chord names above each bar, and
   the current system highlighted while it plays.
+- **Hear the source as well as the cover.** The result transport switches between
+  the rendered tab and the original recording; the same highlight follows either
+  clock, so a wrong note is easy to spot. Switching keeps the playhead and the
+  play/pause intent, including while a voice or fret rebuild is rendering.
 - **Plays the cover** with a Karplus–Strong plucked-string synth, and can share the
   tab as plain text.
 
@@ -82,8 +90,8 @@ uploads `build.log` when it fails.
 
 Neither job downloads an iOS 17 simulator runtime: the app is compiled for the simulator
 with a 17.0 floor, not run on a 17.x device image. The workflow triggers on push, on pull
-requests, and manually. This workspace is not a git repository and has no remote, so the
-workflow has not run yet — the first push is what produces the first build log.
+requests, and manually. This workspace is a git repository but has no remote yet, so the
+workflow has not run — the first push is what produces the first build log.
 
 ## Recording
 
@@ -173,12 +181,15 @@ AudioToTab/
                BasicPitchModel.swift   Core ML wrapper, model discovery
                BasicPitchPipeline.swift windowing + note decoding
   Tab/         Fretboard.swift         open strings, placements
+               MelodyExtractor.swift   one top line from the decoder's note events
                TabArranger.swift       onset grouping + Viterbi string assignment
                TabRenderer.swift       ASCII tab geometry
                ChordEstimator.swift    chord names per bar
                TabDocument.swift       the finished document
-  Playback/    TabAudioRenderer.swift  offline Karplus-Strong render
+  Playback/    PlaybackMode.swift      tab synth or source recording
+               TabAudioRenderer.swift  offline Karplus-Strong render
                TabPlayer.swift         AVAudioEngine transport + playhead
+               OriginalPlayer.swift    AVAudioPlayer source transport
   Views/       HomeView.swift          recording + file import entry
                ResultView.swift        tab, playback, share
                TimeText.swift          the one clock-label formatter
@@ -190,6 +201,7 @@ Shared/
   ShareInbox.swift                     App Group hand-off, compiled into both targets
 Config/                                Info.plists and entitlements for both targets
 tools/validate.mjs                     runnable checks for the algorithm layer
+tools/roundtrip/                       known-tab accuracy bench + generated report
 ```
 
 ## Verification
@@ -203,6 +215,12 @@ tools/validate.mjs                     runnable checks for the algorithm layer
   reproduces its MIDI pitch, frets stay in range, a triad lands on three different
   strings within a playable span, out-of-range notes are dropped, and a dense
   eight-note onset is capped at six with no repeated string.
+- **Melody voice** — a rolled chord collapses to its top note, an unplayable top
+  cannot hide a playable line, a much stronger lower note can beat a quiet top,
+  fast repeated notes stay separate, a monophonic line passes through unchanged,
+  a 30 ms+ run keeps every attack through extraction and arrangement, and every
+  chosen note is cut at the next onset so the accompaniment cannot ring through.
+  The mirror also checks that the source note events are not mutated.
 - **Tab geometry** — six equal-width lines, correct bar separators, high `e` on top,
   chord row aligned, two-digit frets occupying two columns.
 - **Column spacing** — the median onset gap sets the column width: 0.1 s for a fast
@@ -210,6 +228,14 @@ tools/validate.mjs                     runnable checks for the algorithm layer
   60 ms) counting as one onset, a single onset falling back to a sixteenth, and the
   same note landing four columns in at 0.125 s but two columns in at 0.25 s.
 - **Chord naming** — C, A, Cm7 and G7 from their pitch-class sets.
+- **Voice handoff** — returning to cached audio clears the preparing state, and a
+  render from an older voice cannot overwrite the current one.
+- **Original playback wiring** — the acquired audio carries its source URL, the
+  result exposes a Tab/Original picker, and the highlight follows the active
+  transport. A JS source-switch contract checks that Original is available while
+  the tab renders, Tab is gated on the current document's buffer, a rebuild parks
+  the clock and remembers whether it was playing, and a switch keeps both. The
+  AVFoundation path has not run here.
 - **Plucked-string tuning** — every note from E2 to E6 within 5 cents of equal
   temperament (measured worst case 0.3 cents). This check is why the synth uses an
   allpass fractional delay: linear interpolation detuned the upper frets by up to
@@ -226,7 +252,32 @@ basic-pitch's frequency bounds, which the decoder repeats itself), and the ten n
 match both basic-pitch and the port in pitch, start and end. The ONNX runtime and the TF
 reference are independent, so a wrong window, hop or frame offset shows up as a note
 diff. Needs `bun install` once: the only JavaScript dependency in the project is
-`onnxruntime-node`, used here and nowhere else.
+`onnxruntime-node`, used by the ONNX checks and the bench, never by the app.
+
+`bun tools/roundtrip/bench.mjs <path to nmp.onnx>` is the round-trip accuracy bench: 18
+short clips across nine types, rendered with a line-for-line JavaScript transliteration
+of `TabAudioRenderer` and scored against the tabs. It is a proxy for the shipped path —
+the JavaScript synth is not the Swift renderer, and inference uses the official ONNX
+export, not the Core ML model. The render is decimated to the model's 22.05 kHz mono and
+a detection counts when the MIDI number matches and the onset is within 50 ms.
+
+| Matching window | Precision | Recall | F1 |
+| --- | ---: | ---: | ---: |
+| ±50 ms | 70.5% | 82.7% | 76.1% |
+| ±100 ms (timing-tolerant) | 75.2% | 88.2% | 81.2% |
+
+Repeated notes and power chords were all detected (24/24 and 20/20; with samples this
+small the 95% Wilson lower bounds are 86% and 84%, not guarantees). Full barre chords
+are weakest (63.6% recall at ±50 ms, 78.8% at ±100 ms), and precision is held down by
+extra notes — 82 against 196 correct, of which 27 are octaves of a scripted note and 19
+have no scripted note within 150 ms. `tools/roundtrip/report.md` breaks the numbers out
+by type and clip, separates late onsets from missing pitches, and shows representative
+failures; `report.json` carries every per-clip figure plus the timing-tolerant pass.
+Filtered runs write `report-<scope>-*.md` instead of replacing the canonical report.
+`--self-test` checks the catalogue, scorer and synth without the model; `--wav DIR`
+writes the 22.05 kHz audio the model heard. These are clean synthetic plucks, not phone
+recordings — read the caveats in the report before treating the figures as real-world
+accuracy.
 
 `bun tools/check-project.mjs` parses the hand-written `project.pbxproj` as an old-style
 property list: every object reference has to resolve to a defined object, the app target
@@ -241,12 +292,18 @@ so the app stays network-free. Useful if you edit the project by hand.
 
 **What was not verified:** the Swift code itself. It was written on a Windows host with
 no Swift toolchain or Xcode, so it has never been compiled or run, and no UI was ever
-rendered. Every API call was checked against Apple's documented signatures (and the
+rendered. The melody extractor is mirrored in `tools/validate.mjs`, but that mirror is
+not the Swift implementation and the voice picker has not been seen on a screen. Every API call was checked against Apple's documented signatures (and the
 Core ML model's real I/O was read out of the bundled package), which caught several
 real defects, but a documented signature is not a successful build. The checks above
 run a line-for-line JavaScript mirror of the algorithms, not the shipped Swift. Expect
-to fix a residual compiler-level detail on first build, and treat the transcription
-quality as unmeasured until you run it on a device.
+to fix a residual compiler-level detail on first build. The bench now measures
+transcription quality on clean synthetic plucks; microphone recordings and the shipped
+Core ML path remain unmeasured until you run the app on a device.
+
+The original-audio transport has never run either: `AVAudioPlayer`, the Tab/Original
+switch, and the shared highlight are checked only by source wiring, not by playback on
+a device. There is no audio output on the build host.
 
 The recorder has never run either. There is no microphone on the build host, so
 `AVAudioRecorder`, the permission prompt, the route switching between `.record` and
@@ -260,7 +317,9 @@ and that `NSMicrophoneUsageDescription` is present in both build configurations 
 
 - **Dense mixes transcribe densely.** Basic Pitch is polyphonic, so a full band turns
   into a lot of notes; the arranger caps chords at six notes and drops what the neck
-  cannot reach, which is honest but not always musical. Solo guitar, vocals, piano and
+  cannot reach, which is honest but not always musical. *Melody* mode is a heuristic,
+  not source separation: it follows the strongest top voice per onset, so a high
+  accompaniment that is louder than the tune can win. Solo guitar, vocals, piano and
   bass lines are where it shines.
 - **Chord names are a template match** over the bar's pitch classes (major, minor,
   7th, minor 7th, major 7th). Useful for a cover sheet, not a substitute for hearing it.
@@ -269,6 +328,9 @@ and that `NSMicrophoneUsageDescription` is present in both build configurations 
   instead of a fixed two seconds. There is still no beat tracking, so bar lines won't
   land on the song's real downbeats; it only affects layout, never playback.
 - **One tuning:** standard E A D G B e, fret range selectable from the result screen.
+- **The tab grid still has a 60 ms column floor.** Melody mode preserves a faster
+  run as separate notes and plays them, but consecutive attacks closer than that
+  can share a printed column.
 - **The share extension needs a paid team.** It hands files over through an App Group,
   and App Groups are unavailable to free provisioning, so signing fails there. It is
   also unbuilt and unrun like the rest of the app: the embed phase, the share sheet
