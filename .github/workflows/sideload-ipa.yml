@@ -147,6 +147,37 @@ jobs:
             --out "$RUNNER_TEMP/$SOURCE_NAME"
           cat "$RUNNER_TEMP/$SOURCE_NAME"
 
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sideload-ipa-${{ steps.buildnumber.outputs.value }}
+          path: ${{ runner.temp }}/${{ steps.package.outputs.asset }}
+          if-no-files-found: error
+
+      # A force-push or rebase can shorten main and lower the commit-count build
+      # number; publishing that would make SideStore think the phone is ahead and
+      # stop offering updates. Equal is allowed for a rebuild of the same commit.
+      - name: Check published build
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          url="https://github.com/${{ github.repository }}/releases/download/$RELEASE_TAG/$SOURCE_NAME"
+          current=""
+          if curl --fail --silent --location --retry 3 --retry-delay 2 \
+            "$url" -o "$RUNNER_TEMP/current-$SOURCE_NAME"; then
+            current=$(jq -r '.apps[0].versions[0].buildVersion // empty' "$RUNNER_TEMP/current-$SOURCE_NAME")
+          fi
+          if [ -z "$current" ]; then
+            echo "no published source yet"
+            exit 0
+          fi
+          new="${{ steps.buildnumber.outputs.value }}"
+          if [ "$new" -lt "$current" ]; then
+            echo "error: build $new is older than the published build $current; refusing to publish" >&2
+            exit 1
+          fi
+          echo "published build $current; publishing $new"
+
       # Branch builds stop here: they exist to prove a change compiles, not to
       # move the phone onto unmerged code.
       - name: Publish rolling release
@@ -178,20 +209,17 @@ jobs:
           download=$(jq -r '.apps[0].versions[0].downloadURL' "$RUNNER_TEMP/published-$SOURCE_NAME")
           size=$(jq -r '.apps[0].versions[0].size' "$RUNNER_TEMP/published-$SOURCE_NAME")
           sha=$(jq -r '.apps[0].versions[0].sha256' "$RUNNER_TEMP/published-$SOURCE_NAME")
+          build=$(jq -r '.apps[0].versions[0].buildVersion' "$RUNNER_TEMP/published-$SOURCE_NAME")
+          bundle=$(jq -r '.apps[0].bundleIdentifier' "$RUNNER_TEMP/published-$SOURCE_NAME")
           test "$download" = "$base/${{ steps.package.outputs.asset }}"
+          test "$build" = "${{ steps.package.outputs.build }}"
+          test "$bundle" = com.oliverdoesshid.audiototab.sideload
           curl --fail --silent --show-error --location \
             --retry 5 --retry-delay 3 --retry-all-errors \
             "$download" -o "$RUNNER_TEMP/published.ipa"
           test "$(stat -f%z "$RUNNER_TEMP/published.ipa")" = "$size"
           test "$(shasum -a 256 "$RUNNER_TEMP/published.ipa" | cut -d' ' -f1)" = "$sha"
           echo "verified $download ($size bytes, sha256 $sha)"
-
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: sideload-ipa-${{ steps.buildnumber.outputs.value }}
-          path: ${{ runner.temp }}/${{ steps.package.outputs.asset }}
-          if-no-files-found: error
 
       - name: Summary
         run: |

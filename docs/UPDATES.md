@@ -55,9 +55,11 @@ branches whenever app sources change, and on demand. It:
    before packaging);
 4. generates `appcast.json` from the real version, build number, byte size and
    SHA-256, and uploads the IPA and the source to the `sideload-latest` release;
-5. on `main`, re-downloads the public source and its IPA and compares the bytes
-   with the advertised size and digest before the job passes. A broken upload
-   fails the job instead of reaching the phone.
+5. on `main`, refuses to publish a build number lower than the one already
+   published (a rebase can shorten history and would otherwise stop updates),
+   uploads the workflow artifact first, then re-downloads the public source and
+   its IPA and compares the URL, bundle ID, build number, size and digest. A
+   broken or mismatched upload fails the job instead of reaching the phone.
 
 Branch runs stop after packaging: they upload the IPA as a workflow artifact and
 leave the release alone, so unmerged code can never be offered as an update.

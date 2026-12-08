@@ -1977,6 +1977,7 @@ for (const needle of [
   "if: github.ref == 'refs/heads/main'",
   'Verify the published source',
   'Upload build artifact',
+  'Check published build',
 ]) {
   if (!sideloadWorkflow.includes(needle)) {
     fail(`the sideload IPA workflow is missing ${needle}`);

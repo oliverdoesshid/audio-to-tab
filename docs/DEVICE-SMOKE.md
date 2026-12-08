@@ -286,7 +286,17 @@ recording for N1; a private recording is expected to fall back to its filename.
 | U11 | Open the tuning menu and create **Drop C** (C2 G2 C3 F3 A3 D4); play the low C2. Create **Drop B** (B1 F♯2 B2 E3 G♯3 C♯4); play the low B1. Force-quit and reopen the tuner, select each custom in turn, edit one note, then delete it. | Both low strings read their target note within ±5 cents in Auto and manual modes. The customs appear in the menu and survive relaunch; an edit updates the target; deleting the active custom falls back to Standard; a new import still shows standard tuning. | Either low string reads an octave high or fails to register, a valid six-note tuning is rejected, definitions or the active choice are lost on relaunch, delete leaves a dead entry, or the tuner crashes. | |
 | U12 | Open a tab with **Capo 2**, tap **Tune this tab**, and play the low string. Check the target notes and string buttons, then tap **Tune open strings**; confirm the tab still says Capo 2. Tap **Tune at capo 2**, then **Remove capo from this tab**. | The tuner is Standard-only with no tuning menu, and the capo 2 targets read F♯2 · B2 · E3 · A3 · C♯4 · F♯4; the low string reads F♯2. **Tune open strings** changes the targets to E2 · A2 · D3 · G3 · B3 · E4 without rebuilding the tab; **Tune at capo 2** returns to F♯2 targets; **Remove capo from this tab** rebuilds the result at no capo and leaves the tuner on open strings. The custom tuner selection is unchanged after closing. | A custom tuning or tuning menu appears, the targets stay at open-string pitches, tuning open strings silently changes the tab, tune-at-capo does not restore the capo targets, remove-capo does not update the result, or the paths leave the tuner and tab disagreeing. | |
 
-## 13. Sign-off
+## 13. Sideload install and update (P1)
+
+The free-account app is installed and updated by SideStore from the source in
+[UPDATES.md](UPDATES.md). Use a build published by **Sideload IPA + appcast**.
+
+| ID | Steps | Pass criteria | Fail criteria | Result |
+| --- | --- | --- | --- | --- |
+| D1 | Add the source in SideStore, install Audio to Tab, and launch it. Note the version or release build number. | SideStore downloads the versioned IPA, signs it with the Apple ID and installs; the app launches and the microphone, recording and tuner work. | The source is rejected, the download or signing fails, or the app crashes on launch. | |
+| D2 | Push a change to `main`, wait for the sideload workflow to pass, then refresh Audio to Tab in SideStore. | SideStore offers and installs the newer build number, the app launches with the change, and the old build is replaced rather than duplicated. | No update is offered, the same build reinstalls, the app loses data it should keep, or a second icon appears. | |
+
+## 14. Sign-off
 
 | Gate | Required rows | Result | Owner | Notes / bug links |
 | --- | --- | --- | --- | --- |
@@ -301,6 +311,7 @@ recording for N1; a private recording is expected to fall back to its filename.
 | Community sheets | C1–C6 | | | |
 | Song recognition | N1–N7 (N4 is P0) | | | |
 | Guitar tuner | U1–U12 | | | |
+| Sideload install and update | D1–D2 | | | |
 | Route changes | A1–A9 | | | |
 | Regression | X1–X5 | | | |
 

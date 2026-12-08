@@ -184,7 +184,7 @@ capabilities.
 
 **Automatic updates for that build.** `.github/workflows/sideload-ipa.yml` builds
 the sideload target unsigned and republishes it with a SideStore/AltStore source
-on the rolling `sideload-latest` release. Add the source URL in SideStore and it
+on the rolling `sideload-latest` release as `appcast.json`. Add the source URL in SideStore and it
 downloads, re-signs and installs each newer build on refresh — no Mac involved.
 The free-account limits, the stable source URL and the pipeline are in
 [docs/UPDATES.md](docs/UPDATES.md).
@@ -224,8 +224,8 @@ dependencies.
 prints `xcodebuild -list`, then builds both targets from that generated project. This is
 what keeps the fallback spec honest.
 - **Algorithm checks** — installs Bun 1.4.2 and the one bench dependency, then runs
-`tools/validate.mjs`, `tools/check-project.mjs`, `tools/check-gitignore.mjs` and the
-bench self-test. These are the same checks documented below, now gated on every CI run
+`tools/validate.mjs`, `tools/check-project.mjs`, `tools/check-gitignore.mjs`, the appcast
+self-test and the bench self-test. These are the same checks documented below, now gated on every CI run
 instead of only run locally.
 - **Secret history scan** — fetches all history, refuses a shallow checkout, and runs
 pinned Gitleaks 8.30.1 against `--all`, failing on a high-confidence secret anywhere in
