@@ -71,20 +71,32 @@ jobs:
             -project AudioToTab.xcodeproj \
             -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages"
 
-      # Commit count, not GITHUB_RUN_NUMBER: renaming or recreating this workflow
-      # resets the run counter, and a lower build number would make SideStore
-      # treat new builds as older and silently stop offering updates.
+      # The number must grow even when this workflow is renamed, recreated, moved
+      # to another repository, or the history is rebased. The run counter resets
+      # on a rename; the commit count can shrink on a rebase. So take the higher
+      # of the commit count and the published build plus one, and let the appcast
+      # tool own the rule and its edge cases.
       - name: Build number
         id: buildnumber
         run: |
+          set -euo pipefail
           if [ "$(git rev-parse --is-shallow-repository)" != "false" ]; then
-            echo "error: a shallow clone cannot produce a monotonic build number" >&2
+            echo "error: a shallow clone cannot produce a reliable build number" >&2
             exit 1
           fi
-          count=$(git rev-list --count HEAD)
-          test "$count" -gt 1
-          echo "value=$count" >> "$GITHUB_OUTPUT"
-          echo "build number $count"
+          commits=$(git rev-list --count HEAD)
+          test "$commits" -gt 1
+          url="https://github.com/${{ github.repository }}/releases/download/$RELEASE_TAG/$SOURCE_NAME"
+          published=""
+          if curl --fail --silent --show-error --location \
+            --retry 3 --retry-delay 2 --retry-all-errors \
+            "$url" -o "$RUNNER_TEMP/published-build-$SOURCE_NAME" 2>/dev/null; then
+            published=$(jq -r '.apps[0].versions[0].buildVersion // empty' "$RUNNER_TEMP/published-build-$SOURCE_NAME")
+          fi
+          value=$(bun tools/appcast.mjs --next-build \
+            --commits "$commits" --published "$published")
+          echo "value=$value" >> "$GITHUB_OUTPUT"
+          echo "commit count $commits, published '${published:-none}', build number $value"
 
       # Signing is deliberately off: SideStore re-signs the IPA on the phone.
       - name: Build sideload app
@@ -154,9 +166,9 @@ jobs:
           path: ${{ runner.temp }}/${{ steps.package.outputs.asset }}
           if-no-files-found: error
 
-      # A force-push or rebase can shorten main and lower the commit-count build
-      # number; publishing that would make SideStore think the phone is ahead and
-      # stop offering updates. Equal is allowed for a rebuild of the same commit.
+      # Second guard: the build step already stays above the published number,
+      # but a source that was unreadable there could still let a lower number
+      # through. Equal is allowed for a rebuild of the same commit.
       - name: Check published build
         if: github.ref == 'refs/heads/main'
         run: |

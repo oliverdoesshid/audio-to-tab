@@ -47,18 +47,20 @@ branches whenever app sources change, and on demand. It:
 
 1. resolves the `ytdlp-apple` package and builds `AudioToTabSideload` for
    `iphoneos` in Release with signing disabled;
-2. sets `CURRENT_PROJECT_VERSION` to the commit count, which only grows — unlike
-   the workflow run counter, which restarts if the workflow is renamed or
-   recreated and would make new builds look older;
+2. sets `CURRENT_PROJECT_VERSION` to the higher of the commit count and the
+   published build number plus one. The run counter restarts if the workflow is
+   renamed or recreated, and the commit count alone can stall after a rebase,
+   a history reset or a move to another repository. Reading the published
+   source means the number still grows in those cases;
 3. zips `Payload/AudioToTabSideload.app` into `AudioToTabSideload-<build>.ipa`
    (the Python runtime and yt-dlp bundle must be present, or the job fails
    before packaging);
 4. generates `appcast.json` from the real version, build number, byte size and
    SHA-256, and uploads the workflow artifact;
-5. on `main`, refuses a build number lower than the one already published (a
-   rebase can shorten history and would otherwise stop updates), uploads the
-   IPA, then downloads that asset and checks it against the packaged size and
-   digest;
+5. on `main`, keeps a second guard that refuses a build number lower than the
+   one already published, in case the source was unreadable when the number was
+   chosen; uploads the IPA, then downloads that asset and checks it against the
+   packaged size and digest;
 6. uploads the source only once the IPA matches, then re-downloads the public
    source and IPA and compares the URL, bundle ID, build number, size and
    digest. Downloads are retried for up to three minutes, because release assets

@@ -8,6 +8,7 @@
 // source silently unusable, so every field is validated before it is written.
 //
 // Run: bun tools/appcast.mjs --self-test
+//      bun tools/appcast.mjs --next-build --commits 120 --published 119
 //      bun tools/appcast.mjs --version 1.0 --build 42 --size 1234 \
 //        --sha256 <64 hex> --download-url <https .ipa> --out appcast.json
 import { writeFileSync } from 'node:fs';
@@ -16,7 +17,8 @@ const USAGE = `Usage: bun tools/appcast.mjs [--self-test] --version V --build N 
        --sha256 HEX --download-url HTTPS_IPA_URL --out PATH
        [--bundle-id ID] [--min-os 17.0] [--date ISO8601] [--icon-url URL]
        [--name NAME] [--developer NAME] [--subtitle TEXT] [--description TEXT]
-       [--source-id ID] [--tint #RRGGBB]`;
+       [--source-id ID] [--tint #RRGGBB]
+       bun tools/appcast.mjs --next-build --commits N [--published M]`;
 
 const DEFAULTS = {
   bundleId: 'com.oliverdoesshid.audiototab.sideload',
@@ -129,14 +131,33 @@ export function buildSourceDocument({
   };
 }
 
+// The build number must always grow, or SideStore treats a new build as older
+// and stops offering it. The commit count covers a normal branch; the published
+// number covers a rebase, a history reset, a repository move or a recreated
+// workflow, where the commit count can fall behind the phone. One more than the
+// published number wins whenever the commit count cannot.
+export function nextBuildNumber({ commits, published = '' }) {
+  check(typeof commits === 'string' && /^\d+$/.test(commits) && Number(commits) > 0,
+    `commits must be a positive integer string, got ${JSON.stringify(commits)}`);
+  if (published !== '') {
+    check(typeof published === 'string' && /^\d+$/.test(published) && Number(published) > 0,
+      `published must be a positive integer string or empty, got ${JSON.stringify(published)}`);
+  }
+  const base = Number(commits);
+  const last = published === '' ? 0 : Number(published);
+  const value = Math.max(base, last + 1);
+  check(Number.isSafeInteger(value), 'the next build number is too large');
+  return String(value);
+}
+
 function parseArgs(argv) {
   const args = {};
   for (let index = 0; index < argv.length; index += 1) {
     const token = argv[index];
     if (!token.startsWith('--')) fail(`unexpected argument ${JSON.stringify(token)}`);
     const key = token.slice(2);
-    if (key === 'self-test') {
-      args.selfTest = true;
+    if (key === 'self-test' || key === 'next-build') {
+      args[key === 'self-test' ? 'selfTest' : 'nextBuild'] = true;
       continue;
     }
     const value = argv[index + 1];
@@ -197,13 +218,51 @@ function selfTest() {
     check(threw, `${label} must be rejected as an AppcastError`);
   }
 
-  console.log(`PASS  appcast source: ${rejected.length + 9} checks`);
+  const nextBuilds = [
+    [{ commits: '10' }, '10', 'a first publish'],
+    [{ commits: '10', published: '' }, '10', 'an empty published number'],
+    [{ commits: '10', published: '10' }, '11', 'the same build rebuilt'],
+    [{ commits: '10', published: '15' }, '16', 'a shorter history'],
+    [{ commits: '20', published: '15' }, '20', 'a longer history'],
+    [{ commits: '2', published: '9' }, '10', 'a reset history'],
+  ];
+  for (const [input, expected, label] of nextBuilds) {
+    check(nextBuildNumber(input) === expected,
+      `${label} must produce build ${expected}, got ${nextBuildNumber(input)}`);
+  }
+
+  const badNext = [
+    [{ commits: '0' }, 'a zero commit count'],
+    [{ commits: 'ten' }, 'a non-numeric commit count'],
+    [{ commits: '10', published: 'Ten' }, 'a non-numeric published build'],
+    [{ commits: '10', published: '0' }, 'a zero published build'],
+  ];
+  for (const [input, label] of badNext) {
+    let threw = false;
+    try {
+      nextBuildNumber(input);
+    } catch (error) {
+      threw = error instanceof AppcastError;
+    }
+    check(threw, `${label} must be rejected as an AppcastError`);
+  }
+
+  const total = rejected.length + nextBuilds.length + badNext.length + 9;
+  console.log(`PASS  appcast source: ${total} checks`);
 }
 
 function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.selfTest) {
     selfTest();
+    return;
+  }
+  if (args.nextBuild) {
+    if (args.commits === undefined) fail(`--next-build needs --commits\n${USAGE}`);
+    console.log(nextBuildNumber({
+      commits: args.commits,
+      published: args.published ?? '',
+    }));
     return;
   }
   if (!args.out) fail(`--out is required\n${USAGE}`);
