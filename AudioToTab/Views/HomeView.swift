@@ -11,11 +11,15 @@ struct HomeView: View {
     @State private var isImportingLink = false
     @State private var isTuning = false
     @State private var pendingDelete: SavedTabSummary?
+    @State private var sideloadStatus: SideloadStatus?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 header
+                if let status = sideloadStatus {
+                    sideloadCard(status)
+                }
                 recordCard
                 importCard
                 tunerCard
@@ -35,10 +39,16 @@ struct HomeView: View {
         // Coming back from Settings after granting the microphone should not leave
         // "access is off" on the card.
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { model.recorder.clearMessage() }
+            if phase == .active {
+                model.recorder.clearMessage()
+                Task { await refreshSideloadStatus() }
+            }
         }
         .task {
             await model.loadRecentTabs()
+        }
+        .task {
+            await refreshSideloadStatus()
         }
         .confirmationDialog(
             "Delete this tab?",
@@ -90,6 +100,94 @@ struct HomeView: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private func refreshSideloadStatus() async {
+        sideloadStatus = await SideloadStatusLoader.load()
+    }
+
+    /// Only the sideload build carries a source URL, so this card is absent
+    /// from TestFlight and App Store builds.
+    private func sideloadCard(_ status: SideloadStatus) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Text("SIDELOAD BUILD")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .kerning(0.8)
+                Spacer(minLength: 0)
+                Text(status.installedLabel)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+
+            updateLine(status)
+            signatureLine(status)
+
+            if status.needsAttention {
+                Button {
+                    if let url = URL(string: "sidestore://") {
+                        openURL(url)
+                    }
+                } label: {
+                    Label("Open SideStore", systemImage: "arrow.triangle.2.circlepath")
+                        .font(.subheadline.weight(.semibold))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .accessibilityHint("Opens SideStore to refresh the app or install the update")
+            }
+        }
+        .padding(16)
+        .background(
+            Color(uiColor: .secondarySystemGroupedBackground),
+            in: RoundedRectangle(cornerRadius: 18)
+        )
+    }
+
+    @ViewBuilder
+    private func updateLine(_ status: SideloadStatus) -> some View {
+        switch status.update {
+        case .available(let latest):
+            Text("Update available: \(latest.version) (\(latest.build)). Open SideStore to install it.")
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(.orange)
+                .fixedSize(horizontal: false, vertical: true)
+        case .current:
+            Text("This is the newest published build.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        case .unknown:
+            Text("Could not check for a newer build.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private func signatureLine(_ status: SideloadStatus) -> some View {
+        switch status.signature {
+        case .daysLeft(let days) where days <= SideloadStatus.expiryWarningDays:
+            Text("Signature ends in \(dayCount(days)). Open SideStore and refresh.")
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(.orange)
+                .fixedSize(horizontal: false, vertical: true)
+        case .daysLeft(let days):
+            Text("SideStore signature: \(dayCount(days)) left.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        case .expired:
+            Text("The SideStore signature has ended. Open SideStore and refresh.")
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(.orange)
+                .fixedSize(horizontal: false, vertical: true)
+        case .unknown:
+            EmptyView()
+        }
+    }
+
+    private func dayCount(_ days: Int) -> String {
+        days == 1 ? "1 day" : "\(days) days"
     }
 
     private var recordCard: some View {

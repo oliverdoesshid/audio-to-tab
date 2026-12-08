@@ -294,7 +294,8 @@ The free-account app is installed and updated by SideStore from the source in
 | ID | Steps | Pass criteria | Fail criteria | Result |
 | --- | --- | --- | --- | --- |
 | D1 | Add the source in SideStore, install Audio to Tab, and launch it. Note the version or release build number. | SideStore downloads the versioned IPA, signs it with the Apple ID and installs; the app launches and the microphone, recording and tuner work. | The source is rejected, the download or signing fails, or the app crashes on launch. | |
-| D2 | Push a change to `main`, wait for the sideload workflow to pass, then refresh Audio to Tab in SideStore. | SideStore offers and installs the newer build number, the app launches with the change, and the old build is replaced rather than duplicated. | No update is offered, the same build reinstalls, the app loses data it should keep, or a second icon appears. | |
+| D2 | Push a change to `main`, wait for the sideload workflow to pass, then open Audio to Tab before refreshing. | Home shows **SIDELOAD BUILD** with the installed version and build, and an orange **Update available** line that names the published build. After SideStore refreshes, the line reads as the newest build. | No version line, a stale installed build, an update warning when the source has no newer build, or a warning in the TestFlight build. | |
+| D3 | Let the signing profile reach 2 days or less, or install a build with that little time left, then open Home. | The signature line shows the days left and turns orange at 2 days with **Open SideStore**, which opens SideStore. With 3 or more days, the line stays grey. | No signature line on a sideload install, a warning at 3 or more days, a wrong day count, or a button that does not open SideStore. | |
 
 ## 14. Sign-off
 
@@ -311,7 +312,7 @@ The free-account app is installed and updated by SideStore from the source in
 | Community sheets | C1–C6 | | | |
 | Song recognition | N1–N7 (N4 is P0) | | | |
 | Guitar tuner | U1–U12 | | | |
-| Sideload install and update | D1–D2 | | | |
+| Sideload install and update | D1–D3 | | | |
 | Route changes | A1–A9 | | | |
 | Regression | X1–X5 | | | |
 

@@ -73,6 +73,11 @@ branches whenever app sources change, and on demand. It:
    can serve a cached copy just after an upload. A wrong IPA is never
    advertised.
 
+The sideload build reads this source on launch. Home shows the installed version
+and build, names a newer published build, and reads the embedded signing profile
+to show how many days the SideStore signature has left. At 2 days or less the
+line turns orange and offers **Open SideStore**.
+
 Branch runs stop after packaging: they upload the IPA as a workflow artifact and
 leave the release alone, so unmerged code can never be offered as an update.
 

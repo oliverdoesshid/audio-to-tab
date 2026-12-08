@@ -2035,6 +2035,18 @@ if (!sideloadWorkflow.includes('asset="$IPA_BASE-$build.ipa"')) {
 if (!readFileSync('tools/appcast.mjs', 'utf8').includes('minOSVersion')) {
   fail('the appcast generator does not emit a SideStore version entry');
 }
+if (!readFileSync('AudioToTab/Views/HomeView.swift', 'utf8').includes('SideloadStatusLoader.load')) {
+  fail('HomeView does not load the sideload update notice');
+}
+if (!readFileSync('AudioToTab/App/SideloadStatus.swift', 'utf8').includes('expiryWarningDays = 2')) {
+  fail('the sideload notice does not keep the two-day expiry warning');
+}
+if (!readFileSync('Config/AudioToTab-Sideload-Info.plist', 'utf8').includes('SideloadAppcastURL')) {
+  fail('the sideload Info.plist has no appcast URL');
+}
+if (!readFileSync('.github/workflows/ios-build.yml', 'utf8').includes('Tests/SideloadStatusTests.swift')) {
+  fail('CI does not compile the sideload update notice tests');
+}
 const tipCheck = readFileSync('tools/check-tip.sh', 'utf8');
 for (const needle of ['git fetch --quiet origin main', 'merge-base --is-ancestor', 'git diff --name-only']) {
   if (!tipCheck.includes(needle)) fail(`the tip check is missing ${needle}`);

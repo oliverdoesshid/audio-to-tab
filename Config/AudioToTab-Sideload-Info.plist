@@ -41,6 +41,8 @@
 	<string>sb_publishable_BUWp9O2W0Ov3VUmseTzXzg_QCUbERN3</string>
 	<key>AudioLinkResolverURL</key>
 	<string></string>
+	<key>SideloadAppcastURL</key>
+	<string>https://github.com/oliverdoesshid/audio-to-tab/releases/download/sideload-latest/appcast.json</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 </dict>

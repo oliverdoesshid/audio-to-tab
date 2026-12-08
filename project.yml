@@ -104,6 +104,7 @@ targets:
         SupabaseURL: "https://xxdfevrphjbdyzzlqrxm.supabase.co"
         SupabasePublishableKey: "sb_publishable_BUWp9O2W0Ov3VUmseTzXzg_QCUbERN3"
         AudioLinkResolverURL: ""
+        SideloadAppcastURL: "https://github.com/oliverdoesshid/audio-to-tab/releases/download/sideload-latest/appcast.json"
         ITSAppUsesNonExemptEncryption: false
     entitlements:
       path: Config/AudioToTab-Sideload.entitlements

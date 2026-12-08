@@ -118,6 +118,14 @@ jobs:
             -o "$RUNNER_TEMP/pitch-detector-tests"
           "$RUNNER_TEMP/pitch-detector-tests"
 
+      - name: Sideload update notice
+        run: |
+          set -o pipefail
+          swiftc -parse-as-library AudioToTab/App/SideloadStatus.swift \
+            Tests/SideloadStatusTests.swift \
+            -o "$RUNNER_TEMP/sideload-status-tests"
+          "$RUNNER_TEMP/sideload-status-tests"
+
       - name: Build
         run: |
           set -o pipefail
