@@ -7,7 +7,11 @@ arrive on the phone without a Mac, Xcode, or a signed archive.
 
 - Source URL (stable across builds):
   `https://github.com/oliverdoesshid/audio-to-tab/releases/download/sideload-latest/appcast.json`
-- IPA: `https://github.com/oliverdoesshid/audio-to-tab/releases/download/sideload-latest/AudioToTabSideload.ipa`
+- The IPA itself is named per build, for example
+  `…/releases/download/sideload-latest/AudioToTabSideload-123.ipa`. The source
+  always names the current one; older builds stay downloadable.
+- Only `main` publishes. A run on a `ci/sideload-*` branch builds and uploads an
+  artifact, but it does not change the release.
 
 ## Add the source
 
@@ -43,13 +47,20 @@ branches whenever app sources change, and on demand. It:
 
 1. resolves the `ytdlp-apple` package and builds `AudioToTabSideload` for
    `iphoneos` in Release with signing disabled;
-2. sets `CURRENT_PROJECT_VERSION` to the workflow run number, so every build is
-   newer than the last and SideStore offers it as an update;
-3. strips the app's signature and zips `Payload/AudioToTabSideload.app` into an
-   `.ipa` (the Python runtime and yt-dlp bundle must be present, or the job
-   fails before publishing);
+2. sets `CURRENT_PROJECT_VERSION` to the commit count, which only grows — unlike
+   the workflow run counter, which restarts if the workflow is renamed or
+   recreated and would make new builds look older;
+3. zips `Payload/AudioToTabSideload.app` into `AudioToTabSideload-<build>.ipa`
+   (the Python runtime and yt-dlp bundle must be present, or the job fails
+   before packaging);
 4. generates `appcast.json` from the real version, build number, byte size and
-   SHA-256, and replaces both files on the `sideload-latest` release.
+   SHA-256, and uploads the IPA and the source to the `sideload-latest` release;
+5. on `main`, re-downloads the public source and its IPA and compares the bytes
+   with the advertised size and digest before the job passes. A broken upload
+   fails the job instead of reaching the phone.
+
+Branch runs stop after packaging: they upload the IPA as a workflow artifact and
+leave the release alone, so unmerged code can never be offered as an update.
 
 The source document is validated by `tools/appcast.mjs`, which rejects a
 non-HTTPS or non-`.ipa` download URL, a zero size, a malformed digest, or a
@@ -65,10 +76,24 @@ Generate a source by hand (the workflow does this automatically):
 bun tools/appcast.mjs \
   --version 1.0 --build 42 --size 12345678 \
   --sha256 <64 hex characters> \
-  --download-url https://github.com/oliverdoesshid/audio-to-tab/releases/download/sideload-latest/AudioToTabSideload.ipa \
+  --download-url https://github.com/oliverdoesshid/audio-to-tab/releases/download/sideload-latest/AudioToTabSideload-42.ipa \
   --icon-url https://raw.githubusercontent.com/oliverdoesshid/audio-to-tab/main/AudioToTab/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png \
   --out appcast.json
 ```
+
+## Verify an update on the phone
+
+1. Install the current build from SideStore and note its version in the app.
+2. Push a change under `AudioToTab/**` to `main` and wait for **Sideload IPA +
+   appcast** to pass. Its summary shows the new build number.
+3. In SideStore, refresh **Audio to Tab**. It should download
+   `AudioToTabSideload-<new build>.ipa`, sign it and replace the app.
+4. Launch the app and confirm the change. If SideStore still shows the old
+   build, open the source page and pull to refresh the source itself.
+
+This is the acceptance test for the updater. CI proves the IPA is built,
+packaged, published and byte-identical to what the source advertises; it cannot
+prove the phone installs it. That remains a device check.
 
 ## Limits
 
@@ -79,5 +104,9 @@ bun tools/appcast.mjs \
 - Updating in place requires the installed bundle ID to stay
   `com.oliverdoesshid.audiototab.sideload`. Changing it makes SideStore treat the
   build as a different app.
-- A broken build publishes nothing: the release upload happens only after the
-  IPA is packaged and the appcast is generated successfully.
+- Only `main` publishes; branch builds cannot move the release.
+- A build that fails to compile, package or generate its source publishes
+  nothing. A build that compiles but crashes on launch does publish — CI cannot
+  detect that, so run the device check above before trusting a change.
+- Old IPA assets are kept. They cost storage, not correctness, and they keep
+  older versions available if a new build must be replaced.

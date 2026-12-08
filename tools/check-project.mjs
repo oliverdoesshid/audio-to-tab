@@ -1973,11 +1973,23 @@ for (const needle of [
   'appcast.json',
   'bun tools/appcast.mjs',
   'CODE_SIGNING_ALLOWED=NO',
-  'CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"',
+  'CURRENT_PROJECT_VERSION="${{ steps.buildnumber.outputs.value }}"',
+  "if: github.ref == 'refs/heads/main'",
+  'Verify the published source',
+  'Upload build artifact',
 ]) {
   if (!sideloadWorkflow.includes(needle)) {
     fail(`the sideload IPA workflow is missing ${needle}`);
   }
+}
+if (/CURRENT_PROJECT_VERSION="\$GITHUB_RUN_NUMBER"/.test(sideloadWorkflow)) {
+  fail('the sideload build number still uses the per-workflow run counter');
+}
+if (!sideloadWorkflow.includes('fetch-depth: 0')) {
+  fail('the sideload workflow clones shallow, so its commit-count build number would always be 1');
+}
+if (!sideloadWorkflow.includes('asset="$IPA_BASE-$build.ipa"')) {
+  fail('the sideload IPA is not published under a per-build asset name');
 }
 if (!readFileSync('tools/appcast.mjs', 'utf8').includes('minOSVersion')) {
   fail('the appcast generator does not emit a SideStore version entry');

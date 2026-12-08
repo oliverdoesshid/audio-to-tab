@@ -1,9 +1,14 @@
 name: Sideload IPA + appcast
 
 # Builds the free-account sideload app (no App Group or iCloud entitlements),
-# packages an unsigned .ipa, and republishes the rolling release together with
-# the SideStore/AltStore source that points at it. SideStore downloads the IPA
-# and signs it with the phone's own Apple ID, so no certificate belongs in CI.
+# packages an unsigned .ipa, and publishes the SideStore/AltStore source that
+# points at it. SideStore downloads the IPA and signs it with the phone's own
+# Apple ID, so no certificate belongs in CI.
+#
+# Only main publishes. A branch run still builds, packages and uploads an
+# artifact, but it cannot move the live release: otherwise a stale branch build
+# could republish older code under a higher build number and SideStore would
+# offer it as an update.
 #
 # The public source URL is stable across builds:
 #   https://github.com/<owner>/<repo>/releases/download/sideload-latest/appcast.json
@@ -33,7 +38,7 @@ concurrency:
 env:
   DEPLOYMENT_TARGET: '17.0'
   RELEASE_TAG: sideload-latest
-  IPA_NAME: AudioToTabSideload.ipa
+  IPA_BASE: AudioToTabSideload
   SOURCE_NAME: appcast.json
 
 jobs:
@@ -42,7 +47,11 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 45
     steps:
+      # Full history: the build number is the commit count, and a shallow clone
+      # would report 1 for every run.
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -62,9 +71,22 @@ jobs:
             -project AudioToTab.xcodeproj \
             -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages"
 
+      # Commit count, not GITHUB_RUN_NUMBER: renaming or recreating this workflow
+      # resets the run counter, and a lower build number would make SideStore
+      # treat new builds as older and silently stop offering updates.
+      - name: Build number
+        id: buildnumber
+        run: |
+          if [ "$(git rev-parse --is-shallow-repository)" != "false" ]; then
+            echo "error: a shallow clone cannot produce a monotonic build number" >&2
+            exit 1
+          fi
+          count=$(git rev-list --count HEAD)
+          test "$count" -gt 1
+          echo "value=$count" >> "$GITHUB_OUTPUT"
+          echo "build number $count"
+
       # Signing is deliberately off: SideStore re-signs the IPA on the phone.
-      # CURRENT_PROJECT_VERSION is the run number so every build is newer than
-      # the last one and SideStore offers it as an update.
       - name: Build sideload app
         run: |
           set -o pipefail
@@ -73,7 +95,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
             SYMROOT="$RUNNER_TEMP/build" \
-            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            CURRENT_PROJECT_VERSION="${{ steps.buildnumber.outputs.value }}" \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
             IPHONEOS_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET" \
             build 2>&1 | tee build.log
@@ -92,16 +114,20 @@ jobs:
 
           version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")
           build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")
-          test "$build" = "$GITHUB_RUN_NUMBER"
+          test "$build" = "${{ steps.buildnumber.outputs.value }}"
 
+          # A per-build asset name means new bytes never replace the file an
+          # older appcast still describes. Only appcast.json is overwritten.
+          asset="$IPA_BASE-$build.ipa"
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
           cp -R "$app" "$RUNNER_TEMP/ipa/Payload/"
-          (cd "$RUNNER_TEMP/ipa" && zip -qry -X "$RUNNER_TEMP/$IPA_NAME" Payload)
+          (cd "$RUNNER_TEMP/ipa" && zip -qry -X "$RUNNER_TEMP/$asset" Payload)
 
-          size=$(stat -f%z "$RUNNER_TEMP/$IPA_NAME")
-          sha=$(shasum -a 256 "$RUNNER_TEMP/$IPA_NAME" | cut -d' ' -f1)
+          size=$(stat -f%z "$RUNNER_TEMP/$asset")
+          sha=$(shasum -a 256 "$RUNNER_TEMP/$asset" | cut -d' ' -f1)
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "asset=$asset" >> "$GITHUB_OUTPUT"
           echo "size=$size" >> "$GITHUB_OUTPUT"
           echo "sha256=$sha" >> "$GITHUB_OUTPUT"
 
@@ -115,15 +141,16 @@ jobs:
             --size "${{ steps.package.outputs.size }}" \
             --sha256 "${{ steps.package.outputs.sha256 }}" \
             --date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            --download-url "https://github.com/${{ github.repository }}/releases/download/$RELEASE_TAG/$IPA_NAME" \
+            --download-url "https://github.com/${{ github.repository }}/releases/download/$RELEASE_TAG/${{ steps.package.outputs.asset }}" \
             --icon-url "https://raw.githubusercontent.com/${{ github.repository }}/main/AudioToTab/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png" \
             --min-os "$DEPLOYMENT_TARGET" \
             --out "$RUNNER_TEMP/$SOURCE_NAME"
           cat "$RUNNER_TEMP/$SOURCE_NAME"
 
-      # One rolling tag keeps the SideStore source URL constant. The IPA and the
-      # source are replaced together, so the source never points at a stale asset.
+      # Branch builds stop here: they exist to prove a change compiles, not to
+      # move the phone onto unmerged code.
       - name: Publish rolling release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -133,17 +160,50 @@ jobs:
               --title "Sideload build" \
               --notes "Unsigned free-account build. Install with SideStore, which signs it with your own Apple ID."
           gh release upload "$RELEASE_TAG" \
-            "$RUNNER_TEMP/$IPA_NAME" \
+            "$RUNNER_TEMP/${{ steps.package.outputs.asset }}" \
             "$RUNNER_TEMP/$SOURCE_NAME" \
             --clobber
+
+      # Prove what a phone will actually download, not what the job thinks it
+      # uploaded: re-fetch the public source, follow its URL and compare the
+      # bytes with the size and digest it advertises.
+      - name: Verify the published source
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          base="https://github.com/${{ github.repository }}/releases/download/$RELEASE_TAG"
+          curl --fail --silent --show-error --location \
+            --retry 5 --retry-delay 3 --retry-all-errors \
+            "$base/$SOURCE_NAME" -o "$RUNNER_TEMP/published-$SOURCE_NAME"
+          download=$(jq -r '.apps[0].versions[0].downloadURL' "$RUNNER_TEMP/published-$SOURCE_NAME")
+          size=$(jq -r '.apps[0].versions[0].size' "$RUNNER_TEMP/published-$SOURCE_NAME")
+          sha=$(jq -r '.apps[0].versions[0].sha256' "$RUNNER_TEMP/published-$SOURCE_NAME")
+          test "$download" = "$base/${{ steps.package.outputs.asset }}"
+          curl --fail --silent --show-error --location \
+            --retry 5 --retry-delay 3 --retry-all-errors \
+            "$download" -o "$RUNNER_TEMP/published.ipa"
+          test "$(stat -f%z "$RUNNER_TEMP/published.ipa")" = "$size"
+          test "$(shasum -a 256 "$RUNNER_TEMP/published.ipa" | cut -d' ' -f1)" = "$sha"
+          echo "verified $download ($size bytes, sha256 $sha)"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sideload-ipa-${{ steps.buildnumber.outputs.value }}
+          path: ${{ runner.temp }}/${{ steps.package.outputs.asset }}
+          if-no-files-found: error
 
       - name: Summary
         run: |
           {
             echo "### Sideload build ${{ steps.package.outputs.version }} (${{ steps.package.outputs.build }})"
             echo
-            echo "- Source: https://github.com/${{ github.repository }}/releases/download/$RELEASE_TAG/$SOURCE_NAME"
-            echo "- IPA: https://github.com/${{ github.repository }}/releases/download/$RELEASE_TAG/$IPA_NAME"
+            if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+              echo "- Published: https://github.com/${{ github.repository }}/releases/download/$RELEASE_TAG/${{ steps.package.outputs.asset }}"
+              echo "- Source: https://github.com/${{ github.repository }}/releases/download/$RELEASE_TAG/$SOURCE_NAME"
+            else
+              echo "- Branch build only; the release was not changed."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the log

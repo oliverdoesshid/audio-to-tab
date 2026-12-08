@@ -239,8 +239,8 @@ the jobs can fail without that setting, but a merge can still go through. The fi
 is kept stable because existing protection rules may already refer to it.
 
 The checked-in job also runs the standalone MIDI timing, tab-arrangement and community
-validation tests, plus the Sideload extractor's macOS typecheck and fake-runner tests,
-before building. All build steps use `-target` rather than `-scheme`:
+validation tests, the guitar-tuner pitch-detection test, and the Sideload extractor's
+macOS typecheck and fake-runner tests, before building. All build steps use `-target` rather than `-scheme`:
 xcodegen does not
 generate schemes, and the checked-in project has none either — Xcode creates them per
 user in the UI, and they are not committed — so `-scheme` would fail with "does not
