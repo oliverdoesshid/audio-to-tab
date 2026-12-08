@@ -1,6 +1,19 @@
 import CloudKit
 import Foundation
 
+/// The shape the community screen needs from either backend. CloudKit is used
+/// by the normal app; the free sideload build uses Supabase instead.
+protocol CommunityFeedService: Sendable {
+    func fetch(after token: CommunityPageToken?) async throws -> CommunityPage
+    func upload(_ submission: CommunitySubmission) async throws -> CommunityTab
+}
+
+extension CommunityFeedService {
+    func fetch() async throws -> CommunityPage {
+        try await fetch(after: nil)
+    }
+}
+
 /// The public CloudKit feed behind the community screen. The container id is
 /// also declared in `Config/AudioToTab.entitlements` and `project.yml`; keep the
 /// three in sync or signing will not see the database.
@@ -9,19 +22,27 @@ struct CommunityPage {
     let next: CommunityPageToken?
 }
 
-/// Opaque continuation returned by CloudKit. Keeping the cursor here means the
-/// model and views do not import CloudKit just to paginate.
-struct CommunityPageToken {
-    fileprivate let cursor: CKQueryOperation.Cursor
-
-    fileprivate init(cursor: CKQueryOperation.Cursor) {
-        self.cursor = cursor
-    }
+/// Opaque continuation for either backend. CloudKit returns a query cursor; the
+/// free Supabase feed returns the sort key of the last row it showed. The model
+/// only stores the token and hands it back, so it stays independent of either
+/// backend's paging type.
+enum CommunityPageToken {
+    case cloudKit(CKQueryOperation.Cursor)
+    case supabase(CommunityFeedCursor)
 }
 
-struct CommunityService: Sendable {
+struct CommunityService: CommunityFeedService {
     static let containerIdentifier = "iCloud.com.oliverdoesshid.audiototab"
     static let recordType = "CommunityTab"
+
+    /// The local sideload build has no iCloud entitlement, so constructing a
+    /// CKContainer would trap instead of returning a catchable error. The
+    /// normal app build leaves this true and keeps the full community feed.
+    #if SIDELOAD
+    private static let cloudKitAvailable = false
+    #else
+    private static let cloudKitAvailable = true
+    #endif
 
     private var database: CKDatabase {
         CKContainer(identifier: Self.containerIdentifier).publicCloudDatabase
@@ -31,12 +52,22 @@ struct CommunityService: Sendable {
     /// call `ensureCanUpload` first because CloudKit only accepts public creates
     /// from an authenticated account.
     func fetch(after token: CommunityPageToken? = nil) async throws -> CommunityPage {
+        guard Self.cloudKitAvailable else { throw CommunityError.unavailable }
+        let cursor: CKQueryOperation.Cursor?
+        switch token {
+        case .some(.cloudKit(let value)):
+            cursor = value
+        case .some(.supabase):
+            throw CommunityError.fetchFailed
+        case .none:
+            cursor = nil
+        }
         do {
             let matches: [(CKRecord.ID, Result<CKRecord, any Error>)]
             let nextCursor: CKQueryOperation.Cursor?
-            if let token = token {
+            if let cursor {
                 let response = try await database.records(
-                    continuingMatchFrom: token.cursor,
+                    continuingMatchFrom: cursor,
                     resultsLimit: CommunityLimits.pageSize
                 )
                 matches = response.matchResults
@@ -63,7 +94,7 @@ struct CommunityService: Sendable {
                 .sorted { $0.createdAt > $1.createdAt }
             return CommunityPage(
                 tabs: tabs,
-                next: nextCursor.map(CommunityPageToken.init(cursor:))
+                next: nextCursor.map(CommunityPageToken.cloudKit)
             )
         } catch {
             throw map(error, uploading: false)
@@ -71,6 +102,7 @@ struct CommunityService: Sendable {
     }
 
     func upload(_ submission: CommunitySubmission) async throws -> CommunityTab {
+        guard Self.cloudKitAvailable else { throw CommunityError.unavailable }
         try await ensureCanUpload()
 
         let record = CKRecord(
@@ -155,8 +187,8 @@ private extension CommunityTab {
         let noteCount = (record["noteCount"] as? NSNumber)?.intValue ?? 0
         let schemaVersion = (record["schemaVersion"] as? NSNumber)?.intValue ?? 0
         guard schemaVersion == CommunityLimits.schemaVersion,
-              title.count <= CommunityLimits.maxTitleCharacters,
-              (author?.count ?? 0) <= CommunityLimits.maxAuthorCharacters,
+              CommunityLimits.characterCount(title) <= CommunityLimits.maxTitleCharacters,
+              CommunityLimits.characterCount(author ?? "") <= CommunityLimits.maxAuthorCharacters,
               noteCount > 0,
               tabText.utf8.count <= CommunityLimits.maxTabBytes
         else { return nil }

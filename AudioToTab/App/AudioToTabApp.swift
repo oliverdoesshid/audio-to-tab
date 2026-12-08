@@ -28,11 +28,25 @@ struct RootView: View {
                     .toolbar(.hidden, for: .navigationBar)
             }
         }
-        // A track shared from another app waits in the App Group inbox. The URL is
-        // only a wake-up signal — the file itself is read from the shared container.
-        .onOpenURL { _ in model.importPendingShare() }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { model.importPendingShare() }
+        // Files opened from the iOS document share sheet arrive as a file URL;
+        // import them directly, including the security-scoped access. The model
+        // arbitrates each URL against the App Group inbox, so an import command
+        // wins over an older share in both arrival orders and a failing import
+        // URL cannot let the share take over afterwards.
+        .onOpenURL { url in
+            model.openExternalURL(url)
+        }
+        .onAppear {
+            model.syncScreenAwake()
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            model.syncScreenAwake()
+            guard let activationPhase = ExternalImportCoordinator.Phase(phase) else { return }
+            // The coordinator owns the fallback, so it runs at most once and
+            // never behind a URL that already claimed the activation. A URL
+            // that arrives after this point withdraws the import through the
+            // coordinator instead of racing this call.
+            model.scenePhaseChanged(activationPhase)
         }
         .alert("Tab library", isPresented: Binding(
             get: { model.libraryError != nil },
@@ -41,6 +55,19 @@ struct RootView: View {
             Button("OK") { model.dismissLibraryError() }
         } message: {
             Text(model.libraryError ?? "")
+        }
+    }
+}
+
+private extension ExternalImportCoordinator.Phase {
+    /// ScenePhase is SwiftUI's; the activation state stays Foundation-only so
+    /// the audio link test can compile it without the UI.
+    init?(_ phase: ScenePhase) {
+        switch phase {
+        case .active: self = .active
+        case .inactive: self = .inactive
+        case .background: self = .background
+        @unknown default: return nil
         }
     }
 }

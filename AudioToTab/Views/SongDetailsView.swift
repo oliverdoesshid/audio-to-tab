@@ -13,6 +13,9 @@ struct SongDetailsCard: View {
     /// True while the catalog lookup for this saved tab is still running.
     let isIdentifying: Bool
     let onEdit: () -> Void
+    /// Non-nil only for an open saved tab whose title still comes from the
+    /// filename and has not been corrected by hand.
+    let onIdentify: (() -> Void)?
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -62,6 +65,17 @@ struct SongDetailsCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 1)
                 }
+
+                if let onIdentify, !isIdentifying {
+                    Button(action: onIdentify) {
+                        Label("Identify with Shazam", systemImage: "waveform")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .padding(.top, 2)
+                    .accessibilityHint("Matches the saved audio with Shazam.")
+                }
             }
 
             Spacer(minLength: 0)
@@ -96,12 +110,14 @@ struct SongDetailsCard: View {
         case .manual:
             return "Details added"
         case .filename:
-            return nil
+            return onIdentify == nil ? nil : "Not identified"
         }
     }
 
     private var sourceIcon: String {
-        song.isUserEdited ? "pencil" : "checkmark.seal"
+        if song.isUserEdited { return "pencil" }
+        if song.source == .filename { return "questionmark.circle" }
+        return "checkmark.seal"
     }
 }
 

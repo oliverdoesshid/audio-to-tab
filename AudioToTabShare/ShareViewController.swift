@@ -34,7 +34,7 @@ final class ShareViewController: UIViewController {
         titleLabel.font = .preferredFont(forTextStyle: .headline)
         titleLabel.textAlignment = .center
 
-        messageLabel.text = "Looking for an audio file…"
+        messageLabel.text = "Looking for an audio file or link…"
         messageLabel.font = .preferredFont(forTextStyle: .subheadline)
         messageLabel.textColor = .secondaryLabel
         messageLabel.textAlignment = .center
@@ -75,31 +75,76 @@ final class ShareViewController: UIViewController {
         let attachments = (extensionContext?.inputItems as? [NSExtensionItem] ?? [])
             .flatMap { $0.attachments ?? [] }
 
-        guard let audio = attachments.first(where: {
+        if let audio = attachments.first(where: {
             $0.hasItemConformingToTypeIdentifier(UTType.audio.identifier)
-        }) else {
-            finish(with: "That share didn't include an audio file.")
+        }) {
+            audio.loadFileRepresentation(forTypeIdentifier: UTType.audio.identifier) { [weak self] url, error in
+                guard let self else { return }
+                guard let url else {
+                    let reason = error?.localizedDescription ?? "The file couldn't be read."
+                    DispatchQueue.main.async { self.finish(with: reason) }
+                    return
+                }
+
+                do {
+                    try ShareInbox.deliver(url)
+                } catch {
+                    let reason = error.localizedDescription
+                    DispatchQueue.main.async { self.finish(with: reason) }
+                    return
+                }
+
+                DispatchQueue.main.async { self.openApp() }
+            }
             return
         }
 
-        _ = audio.loadFileRepresentation(forTypeIdentifier: UTType.audio.identifier) { [weak self] url, error in
-            guard let self else { return }
-            guard let url else {
-                let reason = error?.localizedDescription ?? "The file couldn't be read."
-                DispatchQueue.main.async { self.finish(with: reason) }
-                return
-            }
+        if let provider = attachments.first(where: {
+            $0.hasItemConformingToTypeIdentifier(UTType.url.identifier)
+        }) {
+            _ = provider.loadItem(forTypeIdentifier: UTType.url.identifier, options: nil) { [weak self] item, error in
+                guard let self else { return }
+                guard let link = Self.webLink(from: item) else {
+                    let reason = error?.localizedDescription ?? "That share didn't include a web link."
+                    DispatchQueue.main.async { self.finish(with: reason) }
+                    return
+                }
 
-            do {
-                try ShareInbox.deliver(url)
-            } catch {
-                let reason = error.localizedDescription
-                DispatchQueue.main.async { self.finish(with: reason) }
-                return
-            }
+                do {
+                    try ShareInbox.deliver(link: link)
+                } catch {
+                    let reason = error.localizedDescription
+                    DispatchQueue.main.async { self.finish(with: reason) }
+                    return
+                }
 
-            DispatchQueue.main.async { self.openApp() }
+                DispatchQueue.main.async { self.openApp() }
+            }
+            return
         }
+
+        finish(with: "That share didn't include an audio file or web link.")
+    }
+
+    private static func webLink(from item: Any?) -> URL? {
+        let url: URL?
+        if let value = item as? URL {
+            url = value
+        } else if let value = item as? NSURL {
+            url = value as URL
+        } else if let value = item as? String {
+            url = URL(string: value)
+        } else if let data = item as? Data {
+            url = URL(dataRepresentation: data, relativeTo: nil)
+        } else {
+            url = nil
+        }
+
+        guard let url,
+              let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
+              let host = url.host, !host.isEmpty
+        else { return nil }
+        return url
     }
 
     private func openApp() {

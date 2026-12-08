@@ -9,6 +9,24 @@ enum CommunityLimits {
     static let maximumCapo = 12
     static let maximumTranspose = 12
     static let pageSize = 60
+
+    /// Postgres `char_length` counts Unicode code points. Swift's `String.count`
+    /// counts grapheme clusters, so a family emoji is one there but several in
+    /// the database. Use the database's rule before sending or accepting a row.
+    static func characterCount(_ value: String) -> Int {
+        value.unicodeScalars.count
+    }
+}
+
+/// The sort key of the last row on a free-feed page. The feed is ordered by
+/// `created_at desc, id desc`; the id breaks ties between rows created in the
+/// same microsecond, so a page boundary cannot skip or repeat a row.
+///
+/// The timestamp stays in its PostgREST text form. Converting it to a `Date`
+/// and formatting it again can drop a fractional digit and move the boundary.
+struct CommunityFeedCursor: Equatable, Sendable {
+    let createdAt: String
+    let id: String
 }
 
 /// A public sheet as it is shown in the community. Only the printable tab text
@@ -49,10 +67,14 @@ enum CommunityValidation {
     static func error(title: String, author: String, noteCount: Int) -> CommunityError? {
         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         if cleanTitle.isEmpty { return .emptyTitle }
-        if cleanTitle.count > CommunityLimits.maxTitleCharacters { return .titleTooLong }
+        if CommunityLimits.characterCount(cleanTitle) > CommunityLimits.maxTitleCharacters {
+            return .titleTooLong
+        }
 
         let cleanAuthor = author.trimmingCharacters(in: .whitespacesAndNewlines)
-        if cleanAuthor.count > CommunityLimits.maxAuthorCharacters { return .authorTooLong }
+        if CommunityLimits.characterCount(cleanAuthor) > CommunityLimits.maxAuthorCharacters {
+            return .authorTooLong
+        }
 
         if noteCount <= 0 { return .emptyTab }
         return nil
@@ -146,6 +168,7 @@ enum CommunityError: LocalizedError, Equatable {
     case network
     case fetchFailed
     case uploadFailed
+    case rateLimited
 
     var errorDescription: String? {
         switch self {
@@ -168,13 +191,15 @@ enum CommunityError: LocalizedError, Equatable {
         case .unavailable:
             return "Community sharing is unavailable right now. Try again later."
         case .configuration:
-            return "Community storage is not configured correctly. Check the CloudKit schema and the createdAt index."
+            return "Community storage is not configured correctly. Check the backend settings and try again."
         case .network:
             return "The community couldn't be reached. Check your connection and try again."
         case .fetchFailed:
             return "Community tabs couldn't be loaded. Try again."
         case .uploadFailed:
             return "The tab couldn't be shared. Try again."
+        case .rateLimited:
+            return "Too many tabs were shared recently. Try again later."
         }
     }
 }

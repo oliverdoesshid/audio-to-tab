@@ -9,7 +9,8 @@ identity is already a real reverse-DNS namespace, not a placeholder:
 | Share extension bundle ID | `com.oliverdoesshid.audiototab.share` |
 | App Group | `group.com.oliverdoesshid.audiototab` |
 | iCloud container | `iCloud.com.oliverdoesshid.audiototab` |
-| URL scheme | `audiototab` |
+| URL scheme (normal app) | `audiototab` |
+| URL scheme (Sideload app) | `audiototabsideload` |
 | Minimum iOS | 17.0 |
 | Team | not checked in; select your own in Xcode |
 
@@ -21,6 +22,7 @@ change the namespace everywhere and keep the extension ID prefixed by the app ID
 - `Config/AudioToTab.entitlements`
 - `Config/AudioToTabShare.entitlements`
 - `Config/AudioToTab-Info.plist` (`CFBundleURLName`)
+- `Config/AudioToTab-Sideload-Info.plist` (`CFBundleURLName` and URL scheme)
 - `Shared/ShareInbox.swift` (`appGroup`)
 - `AudioToTab/Community/CommunityService.swift` (`containerIdentifier`)
 - `tools/check-project.mjs` (`APP_BUNDLE_ID`, `EXT_BUNDLE_ID`, `APP_GROUP`, `CLOUD_CONTAINER`)

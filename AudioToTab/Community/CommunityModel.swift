@@ -2,11 +2,12 @@ import Foundation
 import Observation
 
 /// Owns the community feed and the upload transaction. The view layer never
-/// talks to CloudKit directly, so the public/private boundary stays in one place.
+/// talks to CloudKit or Supabase directly, so the public/private boundary stays
+/// in one place.
 @MainActor
 @Observable
 final class CommunityModel {
-    private let service: CommunityService
+    private let service: any CommunityFeedService
 
     private(set) var tabs: [CommunityTab] = []
     private(set) var isLoading = false
@@ -19,8 +20,16 @@ final class CommunityModel {
 
     var canLoadMore: Bool { nextPage != nil }
 
-    init(service: CommunityService = CommunityService()) {
-        self.service = service
+    init(service: (any CommunityFeedService)? = nil) {
+        self.service = service ?? Self.defaultService
+    }
+
+    private static var defaultService: any CommunityFeedService {
+        #if SIDELOAD
+        SupabaseCommunityService()
+        #else
+        CommunityService()
+        #endif
     }
 
     func loadIfNeeded() async {

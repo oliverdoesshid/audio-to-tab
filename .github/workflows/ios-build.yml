@@ -85,20 +85,139 @@ jobs:
             -o "$RUNNER_TEMP/community-submission-rules"
           "$RUNNER_TEMP/community-submission-rules"
 
+      - name: Supabase client contract
+        run: |
+          set -o pipefail
+          swiftc -parse-as-library AudioToTab/Community/Community.swift \
+            AudioToTab/Community/CommunityService.swift \
+            AudioToTab/Community/SupabaseCommunityService.swift \
+            Tests/SupabaseCommunityTests.swift \
+            -o "$RUNNER_TEMP/supabase-client-tests"
+          "$RUNNER_TEMP/supabase-client-tests"
+
+      - name: Audio link contract
+        run: |
+          set -o pipefail
+          swiftc -parse-as-library AudioToTab/Analysis/NoteEvent.swift \
+            AudioToTab/App/ExternalImportActivation.swift \
+            AudioToTab/Audio/AudioAcquirer.swift \
+            AudioToTab/Audio/AudioLinkImporter.swift \
+            Tests/AudioLinkTests.swift \
+            -o "$RUNNER_TEMP/audio-link-tests"
+          "$RUNNER_TEMP/audio-link-tests"
+
+      - name: YouTube extractor typecheck and tests
+        run: bash tools/check-youtube-extractor.sh
+
+      - name: Guitar tuner pitch detection
+        run: |
+          set -o pipefail
+          swiftc -parse-as-library AudioToTab/Tuner/PitchDetector.swift \
+            AudioToTab/Tuner/ReferenceTone.swift \
+            Tests/PitchDetectorTests.swift \
+            -o "$RUNNER_TEMP/pitch-detector-tests"
+          "$RUNNER_TEMP/pitch-detector-tests"
+
       - name: Build
         run: |
           set -o pipefail
           xcodebuild -project AudioToTab.xcodeproj -target AudioToTab \
             $BUILD_FLAGS \
+            SYMROOT="$RUNNER_TEMP/build" \
             IPHONEOS_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET" \
             build 2>&1 | tee build.log
+
+      - name: Verify normal target is extractor-free
+        run: |
+          app="$RUNNER_TEMP/build/Debug-iphonesimulator/AudioToTab.app"
+          test -d "$app"
+          test ! -e "$app/Frameworks/Python.framework"
+          test ! -e "$app/ytdlp-apple_YTDLP.bundle"
+          scheme=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' "$app/Info.plist")
+          test "$scheme" = "audiototab"
+
+      - name: Build SIDELOAD target
+        run: |
+          set -o pipefail
+          xcodebuild -project AudioToTab.xcodeproj -target AudioToTabSideload \
+            $BUILD_FLAGS \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
+            SYMROOT="$RUNNER_TEMP/build" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            IPHONEOS_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET" \
+            build 2>&1 | tee build-sideload.log
+
+      - name: Build SIDELOAD device target
+        run: |
+          set -o pipefail
+          xcodebuild -project AudioToTab.xcodeproj -target AudioToTabSideload \
+            -configuration Release \
+            -sdk iphoneos \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
+            SYMROOT="$RUNNER_TEMP/device-build" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            IPHONEOS_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET" \
+            build 2>&1 | tee build-sideload-device.log
+          app="$RUNNER_TEMP/device-build/Release-iphoneos/AudioToTabSideload.app"
+          test -d "$app"
+          test -f "$app/python/lib/python3.14/os.py"
+          test -d "$app/Frameworks/Python.framework"
+          test -d "$app/ytdlp-apple_YTDLP.bundle"
+          scheme=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' "$app/Info.plist")
+          test "$scheme" = "audiototabsideload"
+
+      - name: Verify SIDELOAD bundle
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/build/Debug-iphonesimulator/AudioToTabSideload.app"
+          test -d "$app"
+          # The sideload target must carry the embedded runtime and the extractor
+          # resources, not just compile against the package.
+          test -f "$app/python/lib/python3.14/os.py"
+          test -d "$app/Frameworks/Python.framework"
+          test -d "$app/ytdlp-apple_YTDLP.bundle"
+          scheme=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' "$app/Info.plist")
+          test "$scheme" = "audiototabsideload"
+          find "$app/ytdlp-apple_YTDLP.bundle" -type d -name yt_dlp | grep -q .
+
+          expected_url=$(/usr/libexec/PlistBuddy -c 'Print :SupabaseURL' Config/AudioToTab-Sideload-Info.plist)
+          expected_key=$(/usr/libexec/PlistBuddy -c 'Print :SupabasePublishableKey' Config/AudioToTab-Sideload-Info.plist)
+          actual_url=$(/usr/libexec/PlistBuddy -c 'Print :SupabaseURL' "$app/Info.plist")
+          actual_key=$(/usr/libexec/PlistBuddy -c 'Print :SupabasePublishableKey' "$app/Info.plist")
+          test "$actual_url" = "$expected_url"
+          test "$actual_key" = "$expected_key"
+
+          # Signing is disabled for the simulator build, so the entitlements file
+          # is checked through the effective build setting rather than codesign.
+          entitlements=$(xcodebuild -project AudioToTab.xcodeproj -target AudioToTabSideload \
+            -sdk iphonesimulator -configuration Debug \
+            -showBuildSettings 2>/dev/null \
+            | awk -F' = ' '/^ *CODE_SIGN_ENTITLEMENTS = / {print $2; exit}')
+          case "$entitlements" in
+            *AudioToTab-Sideload.entitlements) ;;
+            *)
+              echo "::error::SIDELOAD build did not use the free entitlements: $entitlements"
+              exit 1
+              ;;
+          esac
+          if grep -Eq 'com\.apple\.developer\.(icloud|ubiquity)|com\.apple\.security\.application-groups' \
+            Config/AudioToTab-Sideload.entitlements; then
+            echo "::error::The free entitlements file still contains a paid capability."
+            exit 1
+          fi
 
       - name: Keep the log
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: checked-in-build-log
-          path: build.log
+          path: |
+            build.log
+            build-sideload.log
+            build-sideload-device.log
 
   xcodegen:
     name: xcodegen project
@@ -129,6 +248,26 @@ jobs:
             IPHONEOS_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET" \
             build 2>&1 | tee build.log
 
+      - name: Build Sideload target
+        run: |
+          set -o pipefail
+          xcodebuild -project AudioToTab.xcodeproj -target AudioToTabSideload \
+            $BUILD_FLAGS \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
+            SYMROOT="$RUNNER_TEMP/build" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            IPHONEOS_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET" \
+            build 2>&1 | tee build-sideload.log
+
+      - name: Verify URL schemes in the generated project
+        run: |
+          normal_app="$RUNNER_TEMP/build/Debug-iphonesimulator/AudioToTab.app"
+          sideload_app="$RUNNER_TEMP/build/Debug-iphonesimulator/AudioToTabSideload.app"
+          test -d "$normal_app"
+          test -d "$sideload_app"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' "$normal_app/Info.plist")" = "audiototab"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' "$sideload_app/Info.plist")" = "audiototabsideload"
+
       - name: Keep the log
         if: failure()
         uses: actions/upload-artifact@v4
@@ -158,6 +297,7 @@ jobs:
           bun tools/validate.mjs
           bun tools/check-project.mjs
           bun tools/check-gitignore.mjs
+          bun tools/appcast.mjs --self-test
           bun tools/roundtrip/bench.mjs --self-test
 
   secrets:

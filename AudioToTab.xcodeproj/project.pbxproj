@@ -7,312 +7,973 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		AB00000000000000000000DE /* ShareInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB00000000000000000000DD /* ShareInbox.swift */; };
-		AB00000000000000000000DF /* ShareInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB00000000000000000000DD /* ShareInbox.swift */; };
-		AB00000000000000000000E1 /* AudioToTabShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AB00000000000000000000D1 /* AudioToTabShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		01202E77E976477D1D722983 /* CommunityUploadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 973D8EB27EAA1AB3E59258AD /* CommunityUploadView.swift */; };
+		069FED58675E90CF9931B179 /* ReferenceTone.swift in Sources */ = {isa = PBXBuildFile; fileRef = 082E3CAF6D41FAA6D292A1A0 /* ReferenceTone.swift */; };
+		06A5BE1CBE3E7B9BB0DEAF97 /* TabRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C577B2B509B550F49E6622D2 /* TabRenderer.swift */; };
+		0BCDEA557AA57E3410F00222 /* ShareInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FE5D9FE4126B908232756C7 /* ShareInbox.swift */; };
+		0DD99EB1394FC5AB02EB30C4 /* CommunityUploadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 973D8EB27EAA1AB3E59258AD /* CommunityUploadView.swift */; };
+		0E18206C8AFF3AC074C4D67E /* SongRecognitionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C3317845FADEB6809C77AD2 /* SongRecognitionService.swift */; };
+		0F96C6CCD157E283814893AC /* MelodyExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 424AB923D5A3A963D4DA5529 /* MelodyExtractor.swift */; };
+		12D71D8738DDE48691C9B091 /* CommunityService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 942E5C419A37788FCC9CBB9F /* CommunityService.swift */; };
+		184C56C9C23696B7910603EA /* MidiExportFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0954CBE640631E0AB2E6425 /* MidiExportFile.swift */; };
+		19CCF614489906984A816010 /* OriginalPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC647CDCD6E94B4E3B46FD6D /* OriginalPlayer.swift */; };
+		1A6BEE4604C4A40257C88C19 /* YouTubeExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EB4525AB81619FC80B4D342 /* YouTubeExtractor.swift */; };
+		1B26CFAD73DCD2201A539C48 /* SavedTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BAC9FEB1384A649A04A2F44 /* SavedTab.swift */; };
+		1E18B487082D8BA0E4A634C5 /* GuitarTuner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D2DAA7AC1215D9666AC3D98 /* GuitarTuner.swift */; };
+		1FAC0E9C5E92BF3A6F543A77 /* BASIC_PITCH_LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 320BFDAC0EA2B39A570F7233 /* BASIC_PITCH_LICENSE.txt */; };
+		23871546278491A14DC2E171 /* ShareInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FE5D9FE4126B908232756C7 /* ShareInbox.swift */; };
+		27550B46BBCA942E4EE7BE40 /* TimeText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CE9E7E0551B289C8441261B /* TimeText.swift */; };
+		2B1E634DA7BDD282FBFF9792 /* nmp.mlpackage in Sources */ = {isa = PBXBuildFile; fileRef = 7C7154D2EE64D27779642A32 /* nmp.mlpackage */; };
+		2D5D14779934EAED5996A8D7 /* ResultView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC37A107C070999550C6111D /* ResultView.swift */; };
+		2E2AA42351821D7928D45144 /* SupabaseCommunityService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BDF1ADDED2244AED6282888 /* SupabaseCommunityService.swift */; };
+		3283178CC443C209F625B1FB /* ChordDiagramView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2F7CD57016C5C028E0EB380 /* ChordDiagramView.swift */; };
+		3418CBCE3E00C2808BBA65BD /* BASIC_PITCH_LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 320BFDAC0EA2B39A570F7233 /* BASIC_PITCH_LICENSE.txt */; };
+		37833BF0374C0F89C5323CA0 /* YTDLP in Frameworks */ = {isa = PBXBuildFile; productRef = 8BD4D4BA15F19DA1735EC1EC /* YTDLP */; };
+		381BF8418D9C7F9B7B5B8A58 /* ShareInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FE5D9FE4126B908232756C7 /* ShareInbox.swift */; };
+		383F8F8A5AF6EFA39A8C8F0D /* TimeText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CE9E7E0551B289C8441261B /* TimeText.swift */; };
+		3D46A0785AB8AD3001A31D65 /* CommunityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2D2AE5ED96468DF140F85C4 /* CommunityView.swift */; };
+		3E4008DF5D57F7EDAB48AC07 /* Community.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8F1AC3CB1DEE4134ED2C1C4 /* Community.swift */; };
+		406F888A247134502E555A06 /* Community.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8F1AC3CB1DEE4134ED2C1C4 /* Community.swift */; };
+		407F51BBE5191E130DA8FAD8 /* CommunityTabDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E86B31E6F1F8245B882F47B8 /* CommunityTabDetailView.swift */; };
+		4426562E53A9882127BCB8B8 /* TabArranger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85D5FB607BA3314E6D2C4AEF /* TabArranger.swift */; };
+		447B1317635712B5EE77AF4E /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B9B5490871CB3DC43A307663 /* PrivacyInfo.xcprivacy */; };
+		4960B4367252B78ECBA14023 /* AudioToTabShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 68157EF28156104AF3CD5125 /* AudioToTabShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		4A7F5AAB2B3B7EBEB034CF50 /* CommunityModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2706861C652F857E44FCD56 /* CommunityModel.swift */; };
+		4B3759CF593BC5BB86FAB187 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B46262B285C30398349354F1 /* PrivacyInfo.xcprivacy */; };
+		4D3FEA79F61B2A7EED548762 /* SupabaseCommunityService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BDF1ADDED2244AED6282888 /* SupabaseCommunityService.swift */; };
+		54CD8DB2F2BBA9141999E259 /* AudioToTabApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B71489E1BE31E63BB53CFA6 /* AudioToTabApp.swift */; };
+		56A07A3372C9B601152B2039 /* CommunityService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 942E5C419A37788FCC9CBB9F /* CommunityService.swift */; };
+		57A767752C7834844F3EE115 /* TabLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A4BD509E70845B2C6026413 /* TabLibrary.swift */; };
+		598396C73F584D916855962C /* PitchDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E3412AD8A100EC58CAC554E /* PitchDetector.swift */; };
+		5D1679BD2A97D0CD4DB5894F /* PlaybackMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = F26803FFE8FC77598CCFD9EB /* PlaybackMode.swift */; };
+		60450A96BA76D4D8B15B8201 /* Fretboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 322889A2C04B5A3F70133144 /* Fretboard.swift */; };
+		60A51B7BEFD891EB0C7FAA63 /* CommunityTabDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E86B31E6F1F8245B882F47B8 /* CommunityTabDetailView.swift */; };
+		617A14FA40581D4281561F0B /* TabDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AC525A446F8BCA26FC00772 /* TabDocument.swift */; };
+		66A48259DBFF418A4580E3A2 /* SongRecognitionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C3317845FADEB6809C77AD2 /* SongRecognitionService.swift */; };
+		6889139CB9D3ACF453FC0780 /* BasicPitchPipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA15D1D57CA721D2D1DE0614 /* BasicPitchPipeline.swift */; };
+		6A0C28D775808D88EB5614A6 /* PlaybackMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = F26803FFE8FC77598CCFD9EB /* PlaybackMode.swift */; };
+		71E3E67AB5D295A2799C20EA /* TunerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74384BFA6580166A575AC8D4 /* TunerView.swift */; };
+		72CC1F298C5B4B1E72D19745 /* MicrophonePermission.swift in Sources */ = {isa = PBXBuildFile; fileRef = A25776F99F457D64B7C71002 /* MicrophonePermission.swift */; };
+		795A08A0174803F3E4983C00 /* YouTubeExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EB4525AB81619FC80B4D342 /* YouTubeExtractor.swift */; };
+		7F1DA8E39E46F9CC81E49621 /* TunerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74384BFA6580166A575AC8D4 /* TunerView.swift */; };
+		7FD387F322AE5D85F3C83935 /* NoteEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CAE172D8B7E66D611FDD44E /* NoteEvent.swift */; };
+		81486B4AB78B46FEC32E07D3 /* AudioLinkImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E9786830D81E5A21B454F5F /* AudioLinkImporter.swift */; };
+		842C4FEFFAEFE0F53CC3D560 /* TabLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A4BD509E70845B2C6026413 /* TabLibrary.swift */; };
+		85001CD250FAB224C9CF77CA /* ReferenceTonePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60C09BDADAA0FE7C1E7B5B19 /* ReferenceTonePlayer.swift */; };
+		89561C85410DD8F9CB4BD18D /* Recorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1838042C913C2F023724FBF /* Recorder.swift */; };
+		8AC98E64F8FE3097F3E67AC8 /* SavedTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BAC9FEB1384A649A04A2F44 /* SavedTab.swift */; };
+		8B63945769C786B5DB68DC07 /* ImportLinkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6113CCF96D8C7ADC2714F62C /* ImportLinkView.swift */; };
+		8C476DA60BE6C1A148E54D73 /* AudioAcquirer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90AA25356B0F947950347DB1 /* AudioAcquirer.swift */; };
+		8E7DCBE80A44E4FAA201A2F5 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04513B2E64DF31598EE8B669 /* ShareViewController.swift */; };
+		92B56BE70D99376BB57BA12F /* MidiExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D96F9C3FEFEE55E95D767E17 /* MidiExporter.swift */; };
+		96FEBFD9A3A84B9446A0B395 /* TabAudioRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA3AA49672AC1B1F0971AA7C /* TabAudioRenderer.swift */; };
+		97860EA7E342DA6FF0E3DCD3 /* Sample-Riff.wav in Resources */ = {isa = PBXBuildFile; fileRef = 22E22311BF11A2FC1FE11ACD /* Sample-Riff.wav */; };
+		9803E88B7C5E80A875EE3CCE /* PitchDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E3412AD8A100EC58CAC554E /* PitchDetector.swift */; };
+		995F2357BF47C5121E6B3367 /* MelodyExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 424AB923D5A3A963D4DA5529 /* MelodyExtractor.swift */; };
+		9A750D0AC34D43337CCD41F2 /* AudioLinkImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E9786830D81E5A21B454F5F /* AudioLinkImporter.swift */; };
+		9ADD08D9C18B6FAFD28360B8 /* SongDetailsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAEEE6F78040578E878B048C /* SongDetailsView.swift */; };
+		9AF198FE9CBD01657E0072A8 /* ChordDiagram.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8FD44CC4DB0AF6F07EB254F /* ChordDiagram.swift */; };
+		9BFB723669E6AA73708F33AB /* nmp.mlpackage in Sources */ = {isa = PBXBuildFile; fileRef = 7C7154D2EE64D27779642A32 /* nmp.mlpackage */; };
+		9E56E260CD9D18C180615FE6 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B9B5490871CB3DC43A307663 /* PrivacyInfo.xcprivacy */; };
+		A21F1ACDA52279630BE61447 /* MidiExportFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0954CBE640631E0AB2E6425 /* MidiExportFile.swift */; };
+		A540801BC8C2EA0A6230625D /* MidiExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D96F9C3FEFEE55E95D767E17 /* MidiExporter.swift */; };
+		A79974EED954C29FD4D997BC /* SongDetailsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAEEE6F78040578E878B048C /* SongDetailsView.swift */; };
+		AAA8951AD4E2976D2058B232 /* SongMetadata.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E43D32D563E7DB5E3A8251A /* SongMetadata.swift */; };
+		AC1E0253383ECC3D6A254735 /* ChordDiagramView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2F7CD57016C5C028E0EB380 /* ChordDiagramView.swift */; };
+		AF0CF7B1AA4568397CD1E68C /* AudioAcquirer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90AA25356B0F947950347DB1 /* AudioAcquirer.swift */; };
+		AF911C078B4D05B7023638D8 /* ReferenceTone.swift in Sources */ = {isa = PBXBuildFile; fileRef = 082E3CAF6D41FAA6D292A1A0 /* ReferenceTone.swift */; };
+		AFED35D2DA69049E252FBFF2 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B9F7F322A0FDD98439FF9AA /* HomeView.swift */; };
+		B7377EB2B914BE07F63AB8DA /* Fretboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 322889A2C04B5A3F70133144 /* Fretboard.swift */; };
+		BC6AE0E3CF27684922345E60 /* BasicPitchModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C74D0E5A37AA8B08E2B6854 /* BasicPitchModel.swift */; };
+		BD11CC000DDE709897CC98FB /* AudioToTabApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B71489E1BE31E63BB53CFA6 /* AudioToTabApp.swift */; };
+		BDC95A748BEB4D756F3475AD /* ChordEstimator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26FFCC55084CC215637CCE6D /* ChordEstimator.swift */; };
+		BEEBE966228D783920B4C67C /* TabPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9722AA456024F00B70B50AC4 /* TabPlayer.swift */; };
+		C1C3BCEDB50CD67D5AA5E519 /* TabRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C577B2B509B550F49E6622D2 /* TabRenderer.swift */; };
+		C2999A0EEE2E7D0D04137632 /* Recorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1838042C913C2F023724FBF /* Recorder.swift */; };
+		C63867622350573B8AA97E79 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C9D7BFA5E89D17EF8B2A4128 /* Assets.xcassets */; };
+		C7DE4CD7B027D6B1984575DC /* BasicPitchModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C74D0E5A37AA8B08E2B6854 /* BasicPitchModel.swift */; };
+		CB8E56F2D084359142126AF0 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C9D7BFA5E89D17EF8B2A4128 /* Assets.xcassets */; };
+		CE7433EE6CF202E9BD2213CE /* OriginalPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC647CDCD6E94B4E3B46FD6D /* OriginalPlayer.swift */; };
+		D2AF252F78728B641DA299B1 /* SongArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA7B979388FBD624939D38B7 /* SongArtwork.swift */; };
+		D3FB6EF9D72CDEB5573A6A24 /* TabPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9722AA456024F00B70B50AC4 /* TabPlayer.swift */; };
+		D49B501D9475CD61B81864FA /* Sample-Riff.wav in Resources */ = {isa = PBXBuildFile; fileRef = 22E22311BF11A2FC1FE11ACD /* Sample-Riff.wav */; };
+		D4E8937C5FEB0462B695F3A3 /* GuitarTuner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D2DAA7AC1215D9666AC3D98 /* GuitarTuner.swift */; };
+		D6372546E8AB5C4921FF76B6 /* ChordEstimator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26FFCC55084CC215637CCE6D /* ChordEstimator.swift */; };
+		DC07DD4FB27D2FE536A5ECD8 /* BasicPitchPipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA15D1D57CA721D2D1DE0614 /* BasicPitchPipeline.swift */; };
+		DEEB7098BF2925820228A909 /* NoteEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CAE172D8B7E66D611FDD44E /* NoteEvent.swift */; };
+		DFF8A38869DE14874CA9A036 /* ChordDiagram.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8FD44CC4DB0AF6F07EB254F /* ChordDiagram.swift */; };
+		E189CCD64809D1FBBBBE18D6 /* ResultView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC37A107C070999550C6111D /* ResultView.swift */; };
+		E6CD941676847ADACA862603 /* ImportLinkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6113CCF96D8C7ADC2714F62C /* ImportLinkView.swift */; };
+		E93434556C7B6B6F32E03122 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC763203AABFD025A3BE8004 /* AppModel.swift */; };
+		B5F2D8E3C0A1549B0D2E3F40 /* ExternalImportActivation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4E1C7D2B9F0438A9C1D2E3F /* ExternalImportActivation.swift */; };
+		EA1CA46EE3B28517D9A1A0B3 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B9F7F322A0FDD98439FF9AA /* HomeView.swift */; };
+		ED28C1844F1293E132A92171 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC763203AABFD025A3BE8004 /* AppModel.swift */; };
+		C6A3E9F4D1B265AC1E3F4051 /* ExternalImportActivation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4E1C7D2B9F0438A9C1D2E3F /* ExternalImportActivation.swift */; };
+		ED2AC61020BE9DB0E07297D3 /* SongArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA7B979388FBD624939D38B7 /* SongArtwork.swift */; };
+		F0384990185A9507D8C097A1 /* SongMetadata.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E43D32D563E7DB5E3A8251A /* SongMetadata.swift */; };
+		F5C42B82A3364249EA3F5E0F /* CommunityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2D2AE5ED96468DF140F85C4 /* CommunityView.swift */; };
+		F718A77121F268A811E62BCE /* TabDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AC525A446F8BCA26FC00772 /* TabDocument.swift */; };
+		F7BF205029DB3109D43ED453 /* TabArranger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85D5FB607BA3314E6D2C4AEF /* TabArranger.swift */; };
+		F7E9C28CC9F7665B90267E89 /* TabAudioRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA3AA49672AC1B1F0971AA7C /* TabAudioRenderer.swift */; };
+		F9EC61EDF7D00FBACF7C61C7 /* CommunityModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2706861C652F857E44FCD56 /* CommunityModel.swift */; };
+		FB6ED92A450491D2E44886C7 /* ReferenceTonePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60C09BDADAA0FE7C1E7B5B19 /* ReferenceTonePlayer.swift */; };
+		FB8E2BE01A9CE887A9026DB1 /* MicrophonePermission.swift in Sources */ = {isa = PBXBuildFile; fileRef = A25776F99F457D64B7C71002 /* MicrophonePermission.swift */; };
 /* End PBXBuildFile section */
 
-/* Begin PBXFileReference section */
-		AB00000000000000000000A1 /* AudioToTab.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AudioToTab.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		AB00000000000000000000D1 /* AudioToTabShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AudioToTabShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		AB00000000000000000000DD /* ShareInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareInbox.swift; sourceTree = "<group>"; };
-/* End PBXFileReference section */
-
-/* Begin PBXFileSystemSynchronizedRootGroup section */
-		AB00000000000000000000A2 /* AudioToTab */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = AudioToTab;
-			sourceTree = "<group>";
+/* Begin PBXContainerItemProxy section */
+		1F7E1A4B67DEF8560EB02F57 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4CD859AF23164EB4BB57BC0A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B1783AA9BB01FA0C36888E1C;
+			remoteInfo = AudioToTabShare;
 		};
-		AB00000000000000000000D2 /* AudioToTabShare */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = AudioToTabShare;
-			sourceTree = "<group>";
-		};
-/* End PBXFileSystemSynchronizedRootGroup section */
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
-		AB00000000000000000000DA /* Embed Foundation Extensions */ = {
+		F93AD938BBECDA66EE29D62B /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
 			dstPath = "";
 			dstSubfolderSpec = 13;
 			files = (
-				AB00000000000000000000E1 /* AudioToTabShare.appex in Embed Foundation Extensions */,
+				4960B4367252B78ECBA14023 /* AudioToTabShare.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
 
+/* Begin PBXFileReference section */
+		04513B2E64DF31598EE8B669 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
+		082E3CAF6D41FAA6D292A1A0 /* ReferenceTone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReferenceTone.swift; sourceTree = "<group>"; };
+		22E22311BF11A2FC1FE11ACD /* Sample-Riff.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "Sample-Riff.wav"; sourceTree = "<group>"; };
+		26FFCC55084CC215637CCE6D /* ChordEstimator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChordEstimator.swift; sourceTree = "<group>"; };
+		320BFDAC0EA2B39A570F7233 /* BASIC_PITCH_LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = BASIC_PITCH_LICENSE.txt; sourceTree = "<group>"; };
+		322889A2C04B5A3F70133144 /* Fretboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Fretboard.swift; sourceTree = "<group>"; };
+		3C3317845FADEB6809C77AD2 /* SongRecognitionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SongRecognitionService.swift; sourceTree = "<group>"; };
+		3FE5D9FE4126B908232756C7 /* ShareInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareInbox.swift; sourceTree = "<group>"; };
+		424AB923D5A3A963D4DA5529 /* MelodyExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MelodyExtractor.swift; sourceTree = "<group>"; };
+		5B71489E1BE31E63BB53CFA6 /* AudioToTabApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioToTabApp.swift; sourceTree = "<group>"; };
+		5BAC9FEB1384A649A04A2F44 /* SavedTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedTab.swift; sourceTree = "<group>"; };
+		5D2DAA7AC1215D9666AC3D98 /* GuitarTuner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuitarTuner.swift; sourceTree = "<group>"; };
+		5EB4525AB81619FC80B4D342 /* YouTubeExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeExtractor.swift; sourceTree = "<group>"; };
+		60C09BDADAA0FE7C1E7B5B19 /* ReferenceTonePlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReferenceTonePlayer.swift; sourceTree = "<group>"; };
+		6113CCF96D8C7ADC2714F62C /* ImportLinkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportLinkView.swift; sourceTree = "<group>"; };
+		68157EF28156104AF3CD5125 /* AudioToTabShare.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = AudioToTabShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		6A4BD509E70845B2C6026413 /* TabLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabLibrary.swift; sourceTree = "<group>"; };
+		6C74D0E5A37AA8B08E2B6854 /* BasicPitchModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BasicPitchModel.swift; sourceTree = "<group>"; };
+		74384BFA6580166A575AC8D4 /* TunerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunerView.swift; sourceTree = "<group>"; };
+		7B9F7F322A0FDD98439FF9AA /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		7BDF1ADDED2244AED6282888 /* SupabaseCommunityService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseCommunityService.swift; sourceTree = "<group>"; };
+		7C7154D2EE64D27779642A32 /* nmp.mlpackage */ = {isa = PBXFileReference; path = nmp.mlpackage; sourceTree = "<group>"; };
+		7E43D32D563E7DB5E3A8251A /* SongMetadata.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SongMetadata.swift; sourceTree = "<group>"; };
+		7E9786830D81E5A21B454F5F /* AudioLinkImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioLinkImporter.swift; sourceTree = "<group>"; };
+		85D5FB607BA3314E6D2C4AEF /* TabArranger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabArranger.swift; sourceTree = "<group>"; };
+		8AC525A446F8BCA26FC00772 /* TabDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabDocument.swift; sourceTree = "<group>"; };
+		8CE9E7E0551B289C8441261B /* TimeText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeText.swift; sourceTree = "<group>"; };
+		8E3412AD8A100EC58CAC554E /* PitchDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PitchDetector.swift; sourceTree = "<group>"; };
+		90AA25356B0F947950347DB1 /* AudioAcquirer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioAcquirer.swift; sourceTree = "<group>"; };
+		942E5C419A37788FCC9CBB9F /* CommunityService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunityService.swift; sourceTree = "<group>"; };
+		9722AA456024F00B70B50AC4 /* TabPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabPlayer.swift; sourceTree = "<group>"; };
+		973D8EB27EAA1AB3E59258AD /* CommunityUploadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunityUploadView.swift; sourceTree = "<group>"; };
+		9CAE172D8B7E66D611FDD44E /* NoteEvent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteEvent.swift; sourceTree = "<group>"; };
+		A25776F99F457D64B7C71002 /* MicrophonePermission.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicrophonePermission.swift; sourceTree = "<group>"; };
+		A677613054C7A11A148D9659 /* AudioToTabSideload.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = AudioToTabSideload.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA7B979388FBD624939D38B7 /* SongArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SongArtwork.swift; sourceTree = "<group>"; };
+		B46262B285C30398349354F1 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		B8FD44CC4DB0AF6F07EB254F /* ChordDiagram.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChordDiagram.swift; sourceTree = "<group>"; };
+		B9B5490871CB3DC43A307663 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		BA3AA49672AC1B1F0971AA7C /* TabAudioRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabAudioRenderer.swift; sourceTree = "<group>"; };
+		BC763203AABFD025A3BE8004 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		A4E1C7D2B9F0438A9C1D2E3F /* ExternalImportActivation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExternalImportActivation.swift; sourceTree = "<group>"; };
+		C577B2B509B550F49E6622D2 /* TabRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabRenderer.swift; sourceTree = "<group>"; };
+		C9D7BFA5E89D17EF8B2A4128 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		CC647CDCD6E94B4E3B46FD6D /* OriginalPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OriginalPlayer.swift; sourceTree = "<group>"; };
+		D0954CBE640631E0AB2E6425 /* MidiExportFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MidiExportFile.swift; sourceTree = "<group>"; };
+		D8F1AC3CB1DEE4134ED2C1C4 /* Community.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Community.swift; sourceTree = "<group>"; };
+		D90E4A7CFC3839E4A397F3A4 /* AudioToTab.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = AudioToTab.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D96F9C3FEFEE55E95D767E17 /* MidiExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MidiExporter.swift; sourceTree = "<group>"; };
+		DA15D1D57CA721D2D1DE0614 /* BasicPitchPipeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BasicPitchPipeline.swift; sourceTree = "<group>"; };
+		E2D2AE5ED96468DF140F85C4 /* CommunityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunityView.swift; sourceTree = "<group>"; };
+		E86B31E6F1F8245B882F47B8 /* CommunityTabDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunityTabDetailView.swift; sourceTree = "<group>"; };
+		EC37A107C070999550C6111D /* ResultView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResultView.swift; sourceTree = "<group>"; };
+		F1838042C913C2F023724FBF /* Recorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Recorder.swift; sourceTree = "<group>"; };
+		F26803FFE8FC77598CCFD9EB /* PlaybackMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackMode.swift; sourceTree = "<group>"; };
+		F2706861C652F857E44FCD56 /* CommunityModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunityModel.swift; sourceTree = "<group>"; };
+		F2F7CD57016C5C028E0EB380 /* ChordDiagramView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChordDiagramView.swift; sourceTree = "<group>"; };
+		FAEEE6F78040578E878B048C /* SongDetailsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SongDetailsView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
 /* Begin PBXFrameworksBuildPhase section */
-		AB00000000000000000000A3 /* Frameworks */ = {
+		60166DC4B2AF44F78601E1BC /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		AB00000000000000000000D9 /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
+				37833BF0374C0F89C5323CA0 /* YTDLP in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		AB00000000000000000000A4 = {
+		07DF2F447C650F050B83A7FD /* App */ = {
 			isa = PBXGroup;
 			children = (
-				AB00000000000000000000A2 /* AudioToTab */,
-				AB00000000000000000000D2 /* AudioToTabShare */,
-				AB00000000000000000000E0 /* Shared */,
-				AB00000000000000000000A5 /* Products */,
+				BC763203AABFD025A3BE8004 /* AppModel.swift */,
+				5B71489E1BE31E63BB53CFA6 /* AudioToTabApp.swift */,
+				A4E1C7D2B9F0438A9C1D2E3F /* ExternalImportActivation.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		12AA8587BC5D11D7CEDFC96C /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				320BFDAC0EA2B39A570F7233 /* BASIC_PITCH_LICENSE.txt */,
+				7C7154D2EE64D27779642A32 /* nmp.mlpackage */,
+				22E22311BF11A2FC1FE11ACD /* Sample-Riff.wav */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		1FF05E88A49912374788E44F /* AudioToTabShare */ = {
+			isa = PBXGroup;
+			children = (
+				B46262B285C30398349354F1 /* PrivacyInfo.xcprivacy */,
+				04513B2E64DF31598EE8B669 /* ShareViewController.swift */,
+			);
+			path = AudioToTabShare;
+			sourceTree = "<group>";
+		};
+		3589A1F9A51C8E6C2272D546 = {
+			isa = PBXGroup;
+			children = (
+				A54B2F3FABDAB44666E7B445 /* AudioToTab */,
+				1FF05E88A49912374788E44F /* AudioToTabShare */,
+				452ED541FD5C2CE929F2E18D /* Shared */,
+				AC51873FBADB3A84B07892BE /* Products */,
 			);
 			sourceTree = "<group>";
 		};
-		AB00000000000000000000A5 /* Products */ = {
+		3CCF0F16CC89D9B9494A5096 /* Song */ = {
 			isa = PBXGroup;
 			children = (
-				AB00000000000000000000A1 /* AudioToTab.app */,
-				AB00000000000000000000D1 /* AudioToTabShare.appex */,
+				AA7B979388FBD624939D38B7 /* SongArtwork.swift */,
+				7E43D32D563E7DB5E3A8251A /* SongMetadata.swift */,
+				3C3317845FADEB6809C77AD2 /* SongRecognitionService.swift */,
+			);
+			path = Song;
+			sourceTree = "<group>";
+		};
+		40F3DAEAF9342A2890A94205 /* Tuner */ = {
+			isa = PBXGroup;
+			children = (
+				5D2DAA7AC1215D9666AC3D98 /* GuitarTuner.swift */,
+				8E3412AD8A100EC58CAC554E /* PitchDetector.swift */,
+				082E3CAF6D41FAA6D292A1A0 /* ReferenceTone.swift */,
+				60C09BDADAA0FE7C1E7B5B19 /* ReferenceTonePlayer.swift */,
+			);
+			path = Tuner;
+			sourceTree = "<group>";
+		};
+		452ED541FD5C2CE929F2E18D /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				3FE5D9FE4126B908232756C7 /* ShareInbox.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		4FB807D128F83A099BE5CCA0 /* Audio */ = {
+			isa = PBXGroup;
+			children = (
+				90AA25356B0F947950347DB1 /* AudioAcquirer.swift */,
+				7E9786830D81E5A21B454F5F /* AudioLinkImporter.swift */,
+				A25776F99F457D64B7C71002 /* MicrophonePermission.swift */,
+				F1838042C913C2F023724FBF /* Recorder.swift */,
+				5EB4525AB81619FC80B4D342 /* YouTubeExtractor.swift */,
+			);
+			path = Audio;
+			sourceTree = "<group>";
+		};
+		6C0BA7CD2C7BD64755D7628F /* Tab */ = {
+			isa = PBXGroup;
+			children = (
+				B8FD44CC4DB0AF6F07EB254F /* ChordDiagram.swift */,
+				26FFCC55084CC215637CCE6D /* ChordEstimator.swift */,
+				322889A2C04B5A3F70133144 /* Fretboard.swift */,
+				424AB923D5A3A963D4DA5529 /* MelodyExtractor.swift */,
+				D96F9C3FEFEE55E95D767E17 /* MidiExporter.swift */,
+				D0954CBE640631E0AB2E6425 /* MidiExportFile.swift */,
+				85D5FB607BA3314E6D2C4AEF /* TabArranger.swift */,
+				8AC525A446F8BCA26FC00772 /* TabDocument.swift */,
+				C577B2B509B550F49E6622D2 /* TabRenderer.swift */,
+			);
+			path = Tab;
+			sourceTree = "<group>";
+		};
+		8BE04793F1AB8F40A02CF764 /* Library */ = {
+			isa = PBXGroup;
+			children = (
+				5BAC9FEB1384A649A04A2F44 /* SavedTab.swift */,
+				6A4BD509E70845B2C6026413 /* TabLibrary.swift */,
+			);
+			path = Library;
+			sourceTree = "<group>";
+		};
+		A54B2F3FABDAB44666E7B445 /* AudioToTab */ = {
+			isa = PBXGroup;
+			children = (
+				C9D7BFA5E89D17EF8B2A4128 /* Assets.xcassets */,
+				B9B5490871CB3DC43A307663 /* PrivacyInfo.xcprivacy */,
+				A687E652FAF9B654D8814A2C /* Analysis */,
+				07DF2F447C650F050B83A7FD /* App */,
+				4FB807D128F83A099BE5CCA0 /* Audio */,
+				D24E541761435B88AA99FDEF /* Community */,
+				8BE04793F1AB8F40A02CF764 /* Library */,
+				B114048C0EBECE5AE48BCA26 /* Playback */,
+				12AA8587BC5D11D7CEDFC96C /* Resources */,
+				3CCF0F16CC89D9B9494A5096 /* Song */,
+				6C0BA7CD2C7BD64755D7628F /* Tab */,
+				40F3DAEAF9342A2890A94205 /* Tuner */,
+				DDACA7CE8A1162418D898E86 /* Views */,
+			);
+			path = AudioToTab;
+			sourceTree = "<group>";
+		};
+		A687E652FAF9B654D8814A2C /* Analysis */ = {
+			isa = PBXGroup;
+			children = (
+				6C74D0E5A37AA8B08E2B6854 /* BasicPitchModel.swift */,
+				DA15D1D57CA721D2D1DE0614 /* BasicPitchPipeline.swift */,
+				9CAE172D8B7E66D611FDD44E /* NoteEvent.swift */,
+			);
+			path = Analysis;
+			sourceTree = "<group>";
+		};
+		AC51873FBADB3A84B07892BE /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				D90E4A7CFC3839E4A397F3A4 /* AudioToTab.app */,
+				68157EF28156104AF3CD5125 /* AudioToTabShare.appex */,
+				A677613054C7A11A148D9659 /* AudioToTabSideload.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
 		};
-		AB00000000000000000000E0 /* Shared */ = {
+		B114048C0EBECE5AE48BCA26 /* Playback */ = {
 			isa = PBXGroup;
 			children = (
-				AB00000000000000000000DD /* ShareInbox.swift */,
+				CC647CDCD6E94B4E3B46FD6D /* OriginalPlayer.swift */,
+				F26803FFE8FC77598CCFD9EB /* PlaybackMode.swift */,
+				BA3AA49672AC1B1F0971AA7C /* TabAudioRenderer.swift */,
+				9722AA456024F00B70B50AC4 /* TabPlayer.swift */,
 			);
-			path = Shared;
+			path = Playback;
+			sourceTree = "<group>";
+		};
+		D24E541761435B88AA99FDEF /* Community */ = {
+			isa = PBXGroup;
+			children = (
+				D8F1AC3CB1DEE4134ED2C1C4 /* Community.swift */,
+				F2706861C652F857E44FCD56 /* CommunityModel.swift */,
+				942E5C419A37788FCC9CBB9F /* CommunityService.swift */,
+				7BDF1ADDED2244AED6282888 /* SupabaseCommunityService.swift */,
+			);
+			path = Community;
+			sourceTree = "<group>";
+		};
+		DDACA7CE8A1162418D898E86 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				F2F7CD57016C5C028E0EB380 /* ChordDiagramView.swift */,
+				E86B31E6F1F8245B882F47B8 /* CommunityTabDetailView.swift */,
+				973D8EB27EAA1AB3E59258AD /* CommunityUploadView.swift */,
+				E2D2AE5ED96468DF140F85C4 /* CommunityView.swift */,
+				7B9F7F322A0FDD98439FF9AA /* HomeView.swift */,
+				6113CCF96D8C7ADC2714F62C /* ImportLinkView.swift */,
+				EC37A107C070999550C6111D /* ResultView.swift */,
+				FAEEE6F78040578E878B048C /* SongDetailsView.swift */,
+				8CE9E7E0551B289C8441261B /* TimeText.swift */,
+				74384BFA6580166A575AC8D4 /* TunerView.swift */,
+			);
+			path = Views;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		AB00000000000000000000A6 /* AudioToTab */ = {
+		B1783AA9BB01FA0C36888E1C /* AudioToTabShare */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = AB00000000000000000000A7 /* Build configuration list for PBXNativeTarget "AudioToTab" */;
+			buildConfigurationList = 5168F6AF5D1053D021F119F6 /* Build configuration list for PBXNativeTarget "AudioToTabShare" */;
 			buildPhases = (
-				AB00000000000000000000A8 /* Sources */,
-				AB00000000000000000000A3 /* Frameworks */,
-				AB00000000000000000000A9 /* Resources */,
-				AB00000000000000000000DA /* Embed Foundation Extensions */,
+				CEF90323478DD6CC8EC5A738 /* Sources */,
+				B055720E240AC93701B47212 /* Resources */,
 			);
 			buildRules = (
 			);
 			dependencies = (
-				AB00000000000000000000DB /* PBXTargetDependency */,
-			);
-			fileSystemSynchronizedGroups = (
-				AB00000000000000000000A2 /* AudioToTab */,
-			);
-			name = AudioToTab;
-			packageProductDependencies = (
-			);
-			productName = AudioToTab;
-			productReference = AB00000000000000000000A1 /* AudioToTab.app */;
-			productType = "com.apple.product-type.application";
-		};
-		AB00000000000000000000D3 /* AudioToTabShare */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = AB00000000000000000000D4 /* Build configuration list for PBXNativeTarget "AudioToTabShare" */;
-			buildPhases = (
-				AB00000000000000000000D7 /* Sources */,
-				AB00000000000000000000D9 /* Frameworks */,
-				AB00000000000000000000D8 /* Resources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-			);
-			fileSystemSynchronizedGroups = (
-				AB00000000000000000000D2 /* AudioToTabShare */,
 			);
 			name = AudioToTabShare;
 			packageProductDependencies = (
 			);
 			productName = AudioToTabShare;
-			productReference = AB00000000000000000000D1 /* AudioToTabShare.appex */;
+			productReference = 68157EF28156104AF3CD5125 /* AudioToTabShare.appex */;
 			productType = "com.apple.product-type.app-extension";
+		};
+		CACFB41E63C63193C1F13E77 /* AudioToTab */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6E14CF07057CAEEF7DEA63AB /* Build configuration list for PBXNativeTarget "AudioToTab" */;
+			buildPhases = (
+				2ADD00041AAB7D62980B8661 /* Sources */,
+				09176A8542F732C911A7C1A2 /* Resources */,
+				F93AD938BBECDA66EE29D62B /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				AB7ECF1954DD516A18396421 /* PBXTargetDependency */,
+			);
+			name = AudioToTab;
+			packageProductDependencies = (
+			);
+			productName = AudioToTab;
+			productReference = D90E4A7CFC3839E4A397F3A4 /* AudioToTab.app */;
+			productType = "com.apple.product-type.application";
+		};
+		E4379CAE2871963B0419AE84 /* AudioToTabSideload */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5512F87F26C4343C13A03184 /* Build configuration list for PBXNativeTarget "AudioToTabSideload" */;
+			buildPhases = (
+				D865B8C3CB707FF8E7E699B4 /* Sources */,
+				CCA8C8A95ECBBD947CE55A3A /* Resources */,
+				60166DC4B2AF44F78601E1BC /* Frameworks */,
+				0F48BAEB5FC7CA98474E1188 /* Install embedded Python */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = AudioToTabSideload;
+			packageProductDependencies = (
+				8BD4D4BA15F19DA1735EC1EC /* YTDLP */,
+			);
+			productName = AudioToTabSideload;
+			productReference = A677613054C7A11A148D9659 /* AudioToTabSideload.app */;
+			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
-		AB00000000000000000000B1 /* Project object */ = {
+		4CD859AF23164EB4BB57BC0A /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
-				BuildIndependentTargetsInParallel = 1;
-				LastSwiftUpdateCheck = 1600;
+				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
-					AB00000000000000000000A6 = {
-						CreatedOnToolsVersion = 16.0;
+					B1783AA9BB01FA0C36888E1C = {
+						ProvisioningStyle = Automatic;
 					};
-					AB00000000000000000000D3 = {
-						CreatedOnToolsVersion = 16.0;
+					CACFB41E63C63193C1F13E77 = {
+						ProvisioningStyle = Automatic;
+					};
+					E4379CAE2871963B0419AE84 = {
+						ProvisioningStyle = Automatic;
 					};
 				};
 			};
-			buildConfigurationList = AB00000000000000000000B2 /* Build configuration list for PBXProject "AudioToTab" */;
+			buildConfigurationList = 5E9C70179F4F981CDA7EA866 /* Build configuration list for PBXProject "AudioToTab" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
-				en,
 				Base,
+				en,
 			);
-			mainGroup = AB00000000000000000000A4;
+			mainGroup = 3589A1F9A51C8E6C2272D546;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				39C9B7EF53FBED74961423D4 /* XCRemoteSwiftPackageReference "ytdlp-apple" */,
+			);
 			preferredProjectObjectVersion = 77;
-			productRefGroup = AB00000000000000000000A5 /* Products */;
+			productRefGroup = AC51873FBADB3A84B07892BE /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				AB00000000000000000000A6 /* AudioToTab */,
-				AB00000000000000000000D3 /* AudioToTabShare */,
+				CACFB41E63C63193C1F13E77 /* AudioToTab */,
+				E4379CAE2871963B0419AE84 /* AudioToTabSideload */,
+				B1783AA9BB01FA0C36888E1C /* AudioToTabShare */,
 			);
 		};
 /* End PBXProject section */
 
-/* Begin PBXContainerItemProxy section */
-		AB00000000000000000000DC /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = AB00000000000000000000B1 /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = AB00000000000000000000D3;
-			remoteInfo = AudioToTabShare;
-		};
-/* End PBXContainerItemProxy section */
-
-/* Begin PBXTargetDependency section */
-		AB00000000000000000000DB /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = AB00000000000000000000D3 /* AudioToTabShare */;
-			targetProxy = AB00000000000000000000DC /* PBXContainerItemProxy */;
-		};
-/* End PBXTargetDependency section */
-
 /* Begin PBXResourcesBuildPhase section */
-		AB00000000000000000000A9 /* Resources */ = {
+		09176A8542F732C911A7C1A2 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C63867622350573B8AA97E79 /* Assets.xcassets in Resources */,
+				1FAC0E9C5E92BF3A6F543A77 /* BASIC_PITCH_LICENSE.txt in Resources */,
+				447B1317635712B5EE77AF4E /* PrivacyInfo.xcprivacy in Resources */,
+				97860EA7E342DA6FF0E3DCD3 /* Sample-Riff.wav in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		AB00000000000000000000D8 /* Resources */ = {
+		B055720E240AC93701B47212 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4B3759CF593BC5BB86FAB187 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CCA8C8A95ECBBD947CE55A3A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CB8E56F2D084359142126AF0 /* Assets.xcassets in Resources */,
+				3418CBCE3E00C2808BBA65BD /* BASIC_PITCH_LICENSE.txt in Resources */,
+				9E56E260CD9D18C180615FE6 /* PrivacyInfo.xcprivacy in Resources */,
+				D49B501D9475CD61B81864FA /* Sample-Riff.wav in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		0F48BAEB5FC7CA98474E1188 /* Install embedded Python */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Install embedded Python";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -euo pipefail\ncandidates=(\n  \"${CLONED_SOURCE_PACKAGES_DIR:-}\"\n  \"${BUILD_DIR%/Build/*}/SourcePackages\"\n  \"${RUNNER_TEMP:-}/SourcePackages\"\n  \"${SRCROOT}/SourcePackages\"\n)\nfor base in \"${candidates[@]}\"; do\n  [ -n \"$base\" ] || continue\n  script=\"$base/checkouts/ytdlp-apple/scripts/install-python.sh\"\n  if [ ! -x \"$script\" ]; then\n    continue\n  fi\n  for xcf in \\\n    \"$base/artifacts/ytdlp-apple/Python/Python.xcframework\" \\\n    \"$base/artifacts/ytdlp-apple/Python.xcframework\" \\\n    \"$base/checkouts/ytdlp-apple/Frameworks/Python.xcframework\"; do\n    if [ -f \"$xcf/build/utils.sh\" ]; then\n      export YTDLP_PYTHON_XCFRAMEWORK=\"$xcf\"\n      export EXPANDED_CODE_SIGN_IDENTITY=\"${EXPANDED_CODE_SIGN_IDENTITY:--}\"\n      export EXPANDED_CODE_SIGN_IDENTITY_NAME=\"${EXPANDED_CODE_SIGN_IDENTITY_NAME:--}\"\n      exec \"$script\"\n    fi\n  done\ndone\necho \"error: ytdlp-apple checkout or Python.xcframework not found; resolve packages before building AudioToTabSideload\"\nexit 1\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
-		AB00000000000000000000A8 /* Sources */ = {
+		2ADD00041AAB7D62980B8661 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				AB00000000000000000000DE /* ShareInbox.swift in Sources */,
+				E93434556C7B6B6F32E03122 /* AppModel.swift in Sources */,
+				8C476DA60BE6C1A148E54D73 /* AudioAcquirer.swift in Sources */,
+				9A750D0AC34D43337CCD41F2 /* AudioLinkImporter.swift in Sources */,
+				BD11CC000DDE709897CC98FB /* AudioToTabApp.swift in Sources */,
+				B5F2D8E3C0A1549B0D2E3F40 /* ExternalImportActivation.swift in Sources */,
+				C7DE4CD7B027D6B1984575DC /* BasicPitchModel.swift in Sources */,
+				DC07DD4FB27D2FE536A5ECD8 /* BasicPitchPipeline.swift in Sources */,
+				9AF198FE9CBD01657E0072A8 /* ChordDiagram.swift in Sources */,
+				3283178CC443C209F625B1FB /* ChordDiagramView.swift in Sources */,
+				D6372546E8AB5C4921FF76B6 /* ChordEstimator.swift in Sources */,
+				406F888A247134502E555A06 /* Community.swift in Sources */,
+				4A7F5AAB2B3B7EBEB034CF50 /* CommunityModel.swift in Sources */,
+				56A07A3372C9B601152B2039 /* CommunityService.swift in Sources */,
+				407F51BBE5191E130DA8FAD8 /* CommunityTabDetailView.swift in Sources */,
+				0DD99EB1394FC5AB02EB30C4 /* CommunityUploadView.swift in Sources */,
+				F5C42B82A3364249EA3F5E0F /* CommunityView.swift in Sources */,
+				60450A96BA76D4D8B15B8201 /* Fretboard.swift in Sources */,
+				1E18B487082D8BA0E4A634C5 /* GuitarTuner.swift in Sources */,
+				EA1CA46EE3B28517D9A1A0B3 /* HomeView.swift in Sources */,
+				8B63945769C786B5DB68DC07 /* ImportLinkView.swift in Sources */,
+				0F96C6CCD157E283814893AC /* MelodyExtractor.swift in Sources */,
+				72CC1F298C5B4B1E72D19745 /* MicrophonePermission.swift in Sources */,
+				A21F1ACDA52279630BE61447 /* MidiExportFile.swift in Sources */,
+				A540801BC8C2EA0A6230625D /* MidiExporter.swift in Sources */,
+				7FD387F322AE5D85F3C83935 /* NoteEvent.swift in Sources */,
+				19CCF614489906984A816010 /* OriginalPlayer.swift in Sources */,
+				598396C73F584D916855962C /* PitchDetector.swift in Sources */,
+				6A0C28D775808D88EB5614A6 /* PlaybackMode.swift in Sources */,
+				C2999A0EEE2E7D0D04137632 /* Recorder.swift in Sources */,
+				AF911C078B4D05B7023638D8 /* ReferenceTone.swift in Sources */,
+				85001CD250FAB224C9CF77CA /* ReferenceTonePlayer.swift in Sources */,
+				2D5D14779934EAED5996A8D7 /* ResultView.swift in Sources */,
+				8AC98E64F8FE3097F3E67AC8 /* SavedTab.swift in Sources */,
+				381BF8418D9C7F9B7B5B8A58 /* ShareInbox.swift in Sources */,
+				ED2AC61020BE9DB0E07297D3 /* SongArtwork.swift in Sources */,
+				A79974EED954C29FD4D997BC /* SongDetailsView.swift in Sources */,
+				F0384990185A9507D8C097A1 /* SongMetadata.swift in Sources */,
+				66A48259DBFF418A4580E3A2 /* SongRecognitionService.swift in Sources */,
+				4D3FEA79F61B2A7EED548762 /* SupabaseCommunityService.swift in Sources */,
+				4426562E53A9882127BCB8B8 /* TabArranger.swift in Sources */,
+				F7E9C28CC9F7665B90267E89 /* TabAudioRenderer.swift in Sources */,
+				617A14FA40581D4281561F0B /* TabDocument.swift in Sources */,
+				842C4FEFFAEFE0F53CC3D560 /* TabLibrary.swift in Sources */,
+				BEEBE966228D783920B4C67C /* TabPlayer.swift in Sources */,
+				C1C3BCEDB50CD67D5AA5E519 /* TabRenderer.swift in Sources */,
+				383F8F8A5AF6EFA39A8C8F0D /* TimeText.swift in Sources */,
+				71E3E67AB5D295A2799C20EA /* TunerView.swift in Sources */,
+				1A6BEE4604C4A40257C88C19 /* YouTubeExtractor.swift in Sources */,
+				2B1E634DA7BDD282FBFF9792 /* nmp.mlpackage in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		AB00000000000000000000D7 /* Sources */ = {
+		CEF90323478DD6CC8EC5A738 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				AB00000000000000000000DF /* ShareInbox.swift in Sources */,
+				23871546278491A14DC2E171 /* ShareInbox.swift in Sources */,
+				8E7DCBE80A44E4FAA201A2F5 /* ShareViewController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D865B8C3CB707FF8E7E699B4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				ED28C1844F1293E132A92171 /* AppModel.swift in Sources */,
+				AF0CF7B1AA4568397CD1E68C /* AudioAcquirer.swift in Sources */,
+				81486B4AB78B46FEC32E07D3 /* AudioLinkImporter.swift in Sources */,
+				54CD8DB2F2BBA9141999E259 /* AudioToTabApp.swift in Sources */,
+				C6A3E9F4D1B265AC1E3F4051 /* ExternalImportActivation.swift in Sources */,
+				BC6AE0E3CF27684922345E60 /* BasicPitchModel.swift in Sources */,
+				6889139CB9D3ACF453FC0780 /* BasicPitchPipeline.swift in Sources */,
+				DFF8A38869DE14874CA9A036 /* ChordDiagram.swift in Sources */,
+				AC1E0253383ECC3D6A254735 /* ChordDiagramView.swift in Sources */,
+				BDC95A748BEB4D756F3475AD /* ChordEstimator.swift in Sources */,
+				3E4008DF5D57F7EDAB48AC07 /* Community.swift in Sources */,
+				F9EC61EDF7D00FBACF7C61C7 /* CommunityModel.swift in Sources */,
+				12D71D8738DDE48691C9B091 /* CommunityService.swift in Sources */,
+				60A51B7BEFD891EB0C7FAA63 /* CommunityTabDetailView.swift in Sources */,
+				01202E77E976477D1D722983 /* CommunityUploadView.swift in Sources */,
+				3D46A0785AB8AD3001A31D65 /* CommunityView.swift in Sources */,
+				B7377EB2B914BE07F63AB8DA /* Fretboard.swift in Sources */,
+				D4E8937C5FEB0462B695F3A3 /* GuitarTuner.swift in Sources */,
+				AFED35D2DA69049E252FBFF2 /* HomeView.swift in Sources */,
+				E6CD941676847ADACA862603 /* ImportLinkView.swift in Sources */,
+				995F2357BF47C5121E6B3367 /* MelodyExtractor.swift in Sources */,
+				FB8E2BE01A9CE887A9026DB1 /* MicrophonePermission.swift in Sources */,
+				184C56C9C23696B7910603EA /* MidiExportFile.swift in Sources */,
+				92B56BE70D99376BB57BA12F /* MidiExporter.swift in Sources */,
+				DEEB7098BF2925820228A909 /* NoteEvent.swift in Sources */,
+				CE7433EE6CF202E9BD2213CE /* OriginalPlayer.swift in Sources */,
+				9803E88B7C5E80A875EE3CCE /* PitchDetector.swift in Sources */,
+				5D1679BD2A97D0CD4DB5894F /* PlaybackMode.swift in Sources */,
+				89561C85410DD8F9CB4BD18D /* Recorder.swift in Sources */,
+				069FED58675E90CF9931B179 /* ReferenceTone.swift in Sources */,
+				FB6ED92A450491D2E44886C7 /* ReferenceTonePlayer.swift in Sources */,
+				E189CCD64809D1FBBBBE18D6 /* ResultView.swift in Sources */,
+				1B26CFAD73DCD2201A539C48 /* SavedTab.swift in Sources */,
+				0BCDEA557AA57E3410F00222 /* ShareInbox.swift in Sources */,
+				D2AF252F78728B641DA299B1 /* SongArtwork.swift in Sources */,
+				9ADD08D9C18B6FAFD28360B8 /* SongDetailsView.swift in Sources */,
+				AAA8951AD4E2976D2058B232 /* SongMetadata.swift in Sources */,
+				0E18206C8AFF3AC074C4D67E /* SongRecognitionService.swift in Sources */,
+				2E2AA42351821D7928D45144 /* SupabaseCommunityService.swift in Sources */,
+				F7BF205029DB3109D43ED453 /* TabArranger.swift in Sources */,
+				96FEBFD9A3A84B9446A0B395 /* TabAudioRenderer.swift in Sources */,
+				F718A77121F268A811E62BCE /* TabDocument.swift in Sources */,
+				57A767752C7834844F3EE115 /* TabLibrary.swift in Sources */,
+				D3FB6EF9D72CDEB5573A6A24 /* TabPlayer.swift in Sources */,
+				06A5BE1CBE3E7B9BB0DEAF97 /* TabRenderer.swift in Sources */,
+				27550B46BBCA942E4EE7BE40 /* TimeText.swift in Sources */,
+				7F1DA8E39E46F9CC81E49621 /* TunerView.swift in Sources */,
+				795A08A0174803F3E4983C00 /* YouTubeExtractor.swift in Sources */,
+				9BFB723669E6AA73708F33AB /* nmp.mlpackage in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		AB7ECF1954DD516A18396421 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B1783AA9BB01FA0C36888E1C /* AudioToTabShare */;
+			targetProxy = 1F7E1A4B67DEF8560EB02F57 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
-		AB00000000000000000000C1 /* Debug */ = {
+		126AE709828312AAB02CAB86 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ALWAYS_SEARCH_USER_PATHS = NO;
-				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
-				CLANG_ANALYZER_NONNULL = YES;
-				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
-				CLANG_ENABLE_MODULES = YES;
-				CLANG_ENABLE_OBJC_ARC = YES;
-				CLANG_WARN_BOOL_CONVERSION = YES;
-				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
-				CLANG_WARN_EMPTY_BODY = YES;
-				CLANG_WARN_ENUM_CONVERSION = YES;
-				CLANG_WARN_INFINITE_RECURSION = YES;
-				CLANG_WARN_INT_CONVERSION = YES;
-				CLANG_WARN_UNREACHABLE_CODE = YES;
-				COPY_PHASE_STRIP = NO;
-				DEBUG_INFORMATION_FORMAT = dwarf;
-				ENABLE_STRICT_OBJC_MSGSEND = YES;
-				ENABLE_TESTABILITY = YES;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
-				GCC_C_LANGUAGE_STANDARD = gnu17;
-				GCC_NO_COMMON_BLOCKS = YES;
-				GCC_OPTIMIZATION_LEVEL = 0;
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"DEBUG=1",
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/AudioToTab.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/AudioToTab-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Audio to Tab";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Use the microphone to record a riff or tune your guitar.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
+					"@executable_path/Frameworks",
 				);
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
-				ONLY_ACTIVE_ARCH = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.oliverdoesshid.audiototab;
+				PRODUCT_NAME = AudioToTab;
 				SDKROOT = iphoneos;
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
-				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
 		};
-		AB00000000000000000000C2 /* Release */ = {
+		35EED492C2743D73531DFB21 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
-				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
 				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
 				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
 				CLANG_WARN_EMPTY_BODY = YES;
 				CLANG_WARN_ENUM_CONVERSION = YES;
 				CLANG_WARN_INFINITE_RECURSION = YES;
 				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
-				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
-				VALIDATE_PRODUCT = YES;
+				SWIFT_VERSION = 5.0;
 			};
 			name = Release;
 		};
-		AB00000000000000000000C3 /* Debug */ = {
+		609C99FF1AD9353F4BC45E4F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/AudioToTabShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/AudioToTabShare-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.oliverdoesshid.audiototab.share;
+				PRODUCT_NAME = AudioToTabShare;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		7AD895729564CFC65F43AEAF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		7EC229C4E691BEE3236D9742 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/AudioToTabShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/AudioToTabShare-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.oliverdoesshid.audiototab.share;
+				PRODUCT_NAME = AudioToTabShare;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		A59A3837461A2AD5D791A5A8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "Config/AudioToTab-Sideload.entitlements";
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/AudioToTab-Sideload-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Audio to Tab Sideload";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Use the microphone to record a riff or tune your guitar.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.oliverdoesshid.audiototab.sideload;
+				PRODUCT_NAME = AudioToTabSideload;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = SIDELOAD;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		A83ABDC20D9ABBC2BCB75F20 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "Config/AudioToTab-Sideload.entitlements";
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/AudioToTab-Sideload-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Audio to Tab Sideload";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Use the microphone to record a riff or tune your guitar.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.oliverdoesshid.audiototab.sideload;
+				PRODUCT_NAME = AudioToTabSideload;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = SIDELOAD;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		D9EF9933C2C03F3567CD97F8 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Config/AudioToTab.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = Config/AudioToTab-Info.plist;
+				INFOPLIST_FILE = "Config/AudioToTab-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Audio to Tab";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Record a riff into the app so it can be turned into tab.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Use the microphone to record a riff or tune your guitar.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -324,87 +985,8 @@
 				);
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.oliverdoesshid.audiototab;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Debug;
-		};
-		AB00000000000000000000C4 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_ENTITLEMENTS = Config/AudioToTab.entitlements;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				ENABLE_PREVIEWS = YES;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = Config/AudioToTab-Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Audio to Tab";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Record a riff into the app so it can be turned into tab.";
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-				);
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.oliverdoesshid.audiototab;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Release;
-		};
-		AB00000000000000000000D5 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = Config/AudioToTabShare.entitlements;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = Config/AudioToTabShare-Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
-				);
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.oliverdoesshid.audiototab.share;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SKIP_INSTALL = YES;
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Debug;
-		};
-		AB00000000000000000000D6 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = Config/AudioToTabShare.entitlements;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = Config/AudioToTabShare-Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
-				);
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.oliverdoesshid.audiototab.share;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SKIP_INSTALL = YES;
-				SWIFT_EMIT_LOC_STRINGS = YES;
+				PRODUCT_NAME = AudioToTab;
+				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -413,34 +995,62 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		AB00000000000000000000A7 /* Build configuration list for PBXNativeTarget "AudioToTab" */ = {
+		5168F6AF5D1053D021F119F6 /* Build configuration list for PBXNativeTarget "AudioToTabShare" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				AB00000000000000000000C3 /* Debug */,
-				AB00000000000000000000C4 /* Release */,
+				609C99FF1AD9353F4BC45E4F /* Debug */,
+				7EC229C4E691BEE3236D9742 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
+			defaultConfigurationName = Debug;
 		};
-		AB00000000000000000000B2 /* Build configuration list for PBXProject "AudioToTab" */ = {
+		5512F87F26C4343C13A03184 /* Build configuration list for PBXNativeTarget "AudioToTabSideload" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				AB00000000000000000000C1 /* Debug */,
-				AB00000000000000000000C2 /* Release */,
+				A83ABDC20D9ABBC2BCB75F20 /* Debug */,
+				A59A3837461A2AD5D791A5A8 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
+			defaultConfigurationName = Debug;
 		};
-		AB00000000000000000000D4 /* Build configuration list for PBXNativeTarget "AudioToTabShare" */ = {
+		5E9C70179F4F981CDA7EA866 /* Build configuration list for PBXProject "AudioToTab" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				AB00000000000000000000D5 /* Debug */,
-				AB00000000000000000000D6 /* Release */,
+				7AD895729564CFC65F43AEAF /* Debug */,
+				35EED492C2743D73531DFB21 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
+			defaultConfigurationName = Debug;
+		};
+		6E14CF07057CAEEF7DEA63AB /* Build configuration list for PBXNativeTarget "AudioToTab" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				126AE709828312AAB02CAB86 /* Debug */,
+				D9EF9933C2C03F3567CD97F8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		39C9B7EF53FBED74961423D4 /* XCRemoteSwiftPackageReference "ytdlp-apple" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/Catlyn-Lab/ytdlp-apple.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 0.1.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		8BD4D4BA15F19DA1735EC1EC /* YTDLP */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 39C9B7EF53FBED74961423D4 /* XCRemoteSwiftPackageReference "ytdlp-apple" */;
+			productName = YTDLP;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
-	rootObject = AB00000000000000000000B1 /* Project object */;
+	rootObject = 4CD859AF23164EB4BB57BC0A /* Project object */;
 }

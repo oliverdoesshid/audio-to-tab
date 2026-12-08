@@ -20,7 +20,7 @@ struct CommunityUploadView: View {
                     Label("Anyone can read this", systemImage: "globe")
                         .font(.subheadline.weight(.semibold))
 
-                    Text("The public record includes the title, display name, tab text, note count, creation date, capo, transpose, maximum fret, voice and the iCloud identity CloudKit attaches to the upload. Your audio and the raw note events — including the dropped-note audit with MIDI numbers and timestamps — are not uploaded.")
+                    Text(publicRecordDescription)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -112,6 +112,14 @@ struct CommunityUploadView: View {
             }
             .interactiveDismissDisabled(community.isUploading)
         }
+    }
+
+    private var publicRecordDescription: String {
+        #if SIDELOAD
+        "The public record includes the title, display name, tab text, note count, creation date, capo, transpose, maximum fret and voice. Your audio and the raw note events — including the dropped-note audit with MIDI numbers and timestamps — are not uploaded. No iCloud account is needed for this free build."
+        #else
+        "The public record includes the title, display name, tab text, note count, creation date, capo, transpose, maximum fret, voice and the iCloud identity CloudKit attaches to the upload. Your audio and the raw note events — including the dropped-note audit with MIDI numbers and timestamps — are not uploaded."
+        #endif
     }
 
     private var validationMessage: String? {

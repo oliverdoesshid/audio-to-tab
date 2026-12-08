@@ -1,12 +1,116 @@
 import Foundation
 import Observation
+import UIKit
 
 @MainActor
 @Observable
 final class AppModel {
+    /// One step of the work shown on the home card. The steps are declared in
+    /// order so the label and the step count cannot drift apart.
+    struct WorkStage: Equatable {
+        let label: String
+        /// 1-based position, or 0 for work that has no step count.
+        let number: Int
+        /// How many steps the job has, when it has a sequence.
+        let total: Int?
+        /// Byte-level progress while a download is running, when known.
+        let progress: Double?
+        /// A short, human-readable progress line under the bar.
+        let detail: String?
+        /// Progress updates arrive off the main actor. The phase distinguishes
+        /// preparation, the byte transfer and completion.
+        let progressPhase: AudioDownloadProgress.Phase?
+        /// The current transfer series. A page download and its audio file have
+        /// separate ids, so a later transfer starts its own bar.
+        let progressTransferID: Int?
+
+        init(
+            label: String,
+            number: Int,
+            total: Int?,
+            progress: Double? = nil,
+            detail: String? = nil,
+            progressPhase: AudioDownloadProgress.Phase? = nil,
+            progressTransferID: Int? = nil
+        ) {
+            self.label = label
+            self.number = number
+            self.total = total
+            self.progress = progress
+            self.detail = detail
+            self.progressPhase = progressPhase
+            self.progressTransferID = progressTransferID
+        }
+
+        static let openingAudio = WorkStage(label: "Opening audio…", number: 1, total: 4)
+        static let downloadingLink = WorkStage(label: "Downloading audio…", number: 1, total: 4)
+        static let listening = WorkStage(label: "Listening for notes…", number: 2, total: 4)
+        static let writing = WorkStage(label: "Writing the tab…", number: 3, total: 4)
+        static let saving = WorkStage(label: "Saving tab…", number: 4, total: 4)
+        /// Reopening a saved tab is one step, so it shows no step count.
+        static let openingTab = WorkStage(label: "Opening tab…", number: 0, total: nil)
+
+        /// Applies a download update without ever moving the bar backwards. A
+        /// new transfer id resets the fraction, which is what happens when a
+        /// page download hands off to the audio file it points at.
+        func applying(_ update: AudioDownloadProgress) -> WorkStage {
+            if let progressTransferID, update.transferID < progressTransferID {
+                return self
+            }
+            let newTransfer: Bool
+            if let progressTransferID {
+                newTransfer = update.transferID > progressTransferID
+            } else {
+                newTransfer = true
+            }
+            if newTransfer {
+                return WorkStage(
+                    label: label,
+                    number: number,
+                    total: total,
+                    progress: update.fraction,
+                    detail: update.detail ?? detail,
+                    progressPhase: update.phase,
+                    progressTransferID: update.transferID
+                )
+            }
+            if let progressPhase, update.phase.rawValue < progressPhase.rawValue {
+                return self
+            }
+            let restarts: Bool
+            if let progressPhase {
+                restarts = update.phase.rawValue > progressPhase.rawValue
+            } else {
+                restarts = true
+            }
+            if !restarts,
+               let fraction = update.fraction,
+               let progress,
+               fraction < progress {
+                return self
+            }
+
+            let nextProgress: Double?
+            if let fraction = update.fraction {
+                nextProgress = restarts ? fraction : max(progress ?? 0, fraction)
+            } else {
+                nextProgress = restarts ? nil : progress
+            }
+            return WorkStage(
+                label: label,
+                number: number,
+                total: total,
+                progress: nextProgress,
+                detail: update.detail ?? detail,
+                progressPhase: update.phase,
+                progressTransferID: update.transferID
+            )
+        }
+    }
+
     enum Phase: Equatable {
         case idle
-        case working(String)
+        case working(WorkStage)
         case failed(String)
     }
 
@@ -39,9 +143,29 @@ final class AppModel {
     /// The library record behind this tab, if the save reached disk.
     private(set) var savedTabID: UUID?
     private var recognitionTask: Task<Void, Never>?
+    private var recognitionLookup: Task<RecognizedSong?, Error>?
+    /// Bumped whenever a lookup starts or is abandoned. A timeout leaves it
+    /// intact so a match that is already being written can still land.
+    private var recognitionGeneration = 0
+    /// True while a matched record is being written. The timeout may hide the
+    /// progress line, but a retry must not start over the write that is landing.
+    private var isSavingRecognition = false
+    /// Keeps a late failure from replacing the timeout explanation.
+    private var isRecognitionTimedOut = false
 
     /// Editing is offered only when there is a record to update.
     var canEditSongDetails: Bool { savedTabID != nil && songMetadata != nil }
+
+    /// A saved tab whose title is still its filename can be matched on demand.
+    /// This covers records saved before recognition existed, and lookups that
+    /// found nothing or failed.
+    var canIdentifySavedSong: Bool {
+        guard let songMetadata, savedTabID != nil else { return false }
+        return !isIdentifyingSong
+            && !isSavingRecognition
+            && !songMetadata.isUserEdited
+            && songMetadata.source == .filename
+    }
 
     /// Recognition is best-effort and must not hold a finished tab hostage, so
     /// the whole lookup runs against this deadline.
@@ -50,14 +174,60 @@ final class AppModel {
     private var lastResult: TranscriptionResult?
     private var lastTitle = ""
     private var job: Task<Void, Never>?
+    /// The detached model run, held so Cancel can stop the work instead of
+    /// letting it finish behind a dismissed card.
+    private var transcription: Task<TranscriptionResult, Error>?
+
+    /// Every import start or cancellation bumps this. A cancelled task's
+    /// cleanup must not release the screen-awake hold of the import that
+    /// replaced it.
+    private var importGeneration = 0
+    /// The import that currently owns the screen-awake hold, if any.
+    private var activeImportGeneration: Int?
+
+    /// Decides the order between an incoming URL and the App Group inbox. The
+    /// model only executes its steps, so the order the app uses is the one the
+    /// audio link test drives.
+    private var externalImport = ExternalImportCoordinator(
+        takeInbox: {
+            if let file = ShareInbox.takePendingFile() { return .file(file) }
+            if let link = ShareInbox.takePendingLink() { return .link(link) }
+            return nil
+        },
+        restoreInbox: { item in
+            switch item {
+            case .file(let url):
+                return (try? ShareInbox.deliver(url)) != nil
+            case .link(let url):
+                return (try? ShareInbox.deliver(link: url)) != nil
+            }
+        }
+    )
+
+    /// Links handed to the app while another import was running. They wait for
+    /// it instead of being dropped behind it, so a Shortcut hand-off is never
+    /// lost, and they start in order as the app becomes free.
+    private var queuedLinks: [URL] = []
+
+    /// What the running import was started from. A URL hand-off may replace the
+    /// inbox fallback, but it never cancels work the user started.
+    private var currentImportWork: ExternalImportCoordinator.Work {
+        // A failure card is read before the next import replaces it, the same
+        // way a queued link waits for dismiss, so the inbox fallback must not
+        // scan over it.
+        if case .failed = phase { return .failureCard }
+        guard isWorking else { return .idle }
+        return externalImport.ownsInboxImport ? .sharedInbox : .user
+    }
 
     var isWorking: Bool {
         if case .working = phase { return true }
         return false
     }
 
-    var workingLabel: String? {
-        if case .working(let label) = phase { return label }
+    /// The step behind the working card, including its place in the sequence.
+    var workStage: WorkStage? {
+        if case .working(let stage) = phase { return stage }
         return nil
     }
 
@@ -244,34 +414,118 @@ final class AppModel {
 
     /// Copies a picked file out of its document provider while the scoped access is
     /// still held. The copy keeps the original filename, which becomes the tab title.
+    /// The copy runs inside `run` so the screen-awake hold starts before a slow
+    /// iCloud or document-provider transfer, not after it.
     func importPickedFile(_ url: URL) {
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-
-        do {
+        guard !isWorking else { return }
+        run { _ in
             let folder = FileManager.default.temporaryDirectory
                 .appendingPathComponent(UUID().uuidString, isDirectory: true)
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let copy = folder.appendingPathComponent(url.lastPathComponent)
-            try FileManager.default.copyItem(at: url, to: copy)
-            importFile(copy)
-        } catch {
-            reportError("Couldn't open that file. \(error.localizedDescription)")
+            let copy: URL
+            do {
+                // Hold the document provider only for the copy itself; decoding
+                // the local file must not keep the provider open.
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                copy = folder.appendingPathComponent(url.lastPathComponent)
+                try FileManager.default.copyItem(at: url, to: copy)
+            } catch {
+                try? FileManager.default.removeItem(at: folder)
+                throw PickedFileImportError(message: error.localizedDescription)
+            }
+            do {
+                return try await AudioAcquirer.acquire(fromFile: copy)
+            } catch {
+                try? FileManager.default.removeItem(at: folder)
+                throw error
+            }
         }
     }
 
     func reportError(_ message: String) {
+        guard !isWorking else { return }
         phase = .failed(message)
     }
 
     func importFile(_ url: URL) {
-        run { try await AudioAcquirer.acquire(fromFile: url) }
+        run { _ in try await AudioAcquirer.acquire(fromFile: url) }
     }
 
-    /// Picks up a file another app shared into the extension, if one is waiting.
-    func importPendingShare() {
-        guard !isWorking, let file = ShareInbox.takePendingFile() else { return }
-        importFile(file)
+    /// Downloads a public HTTPS link and sends the file through the same
+    /// acquisition and transcription path as a picked file. The importer owns
+    /// the temporary file until `run` removes it after saving or failure.
+    /// A link that arrives while another import is running waits for it.
+    func importLink(_ url: URL) {
+        guard !isWorking else {
+            queuedLinks.append(url)
+            return
+        }
+        run(.downloadingLink) { progress in
+            try await AudioLinkImporter().acquire(from: url, progress: progress)
+        }
+    }
+
+    func importLink(_ raw: String) {
+        guard let url = AudioLinkImporter.parse(raw) else {
+            reportError(AudioLinkError.invalidLink.localizedDescription)
+            return
+        }
+        importLink(url)
+    }
+
+    /// Called by the app root for every scene transition. The coordinator
+    /// decides whether this activation may collect the App Group inbox.
+    func scenePhaseChanged(_ phase: ExternalImportCoordinator.Phase) {
+        execute(externalImport.scenePhase(phase, whileImporting: currentImportWork)) { }
+    }
+
+    /// Called by the app root for every incoming URL. The coordinator decides
+    /// the order against the App Group inbox; this executes its steps in that
+    /// order, so a URL never loses to a waiting share and a share never loses
+    /// to a URL whose own import fails.
+    func openExternalURL(_ url: URL) {
+        switch AudioImportURL.route(for: url) {
+        case .file:
+            execute(externalImport.importURL(whileImporting: currentImportWork)) {
+                importPickedFile(url)
+            }
+        case .link(let link):
+            execute(externalImport.importURL(whileImporting: currentImportWork)) {
+                importLink(link)
+            }
+        case .invalidCommand:
+            execute(externalImport.importURL(whileImporting: currentImportWork)) {
+                reportError(AudioLinkError.invalidLink.localizedDescription)
+            }
+        case .shareRequest:
+            // The share extension's callback collects the inbox itself.
+            execute(externalImport.shareRequest(whileImporting: currentImportWork)) { }
+        case .notAnImport:
+            // A URL the app does not handle; leave the inbox alone.
+            break
+        }
+    }
+
+    /// Runs the coordinator's steps in order. An `.importInbox` step already
+    /// carries the item the fallback took, so importing it is the whole action.
+    private func execute(
+        _ steps: [ExternalImportCoordinator.Step],
+        urlImport: () -> Void
+    ) {
+        for step in steps {
+            switch step {
+            case .importInbox(let item):
+                switch item {
+                case .file(let url): importFile(url)
+                case .link(let url): importLink(url)
+                }
+            case .stopInboxImport:
+                if isWorking { cancelInboxImport() }
+            case .importURL:
+                urlImport()
+            }
+        }
     }
 
     /// Runs the clip that ships with the app, so the pipeline can be exercised
@@ -349,8 +603,11 @@ final class AppModel {
     }
 
     func reset() {
+        releaseScreenAwake()
         job?.cancel()
         job = nil
+        transcription?.cancel()
+        transcription = nil
         cancelScrub()
         player.stop()
         originalPlayer.unload()
@@ -365,6 +622,11 @@ final class AppModel {
     private func clearSongState() {
         recognitionTask?.cancel()
         recognitionTask = nil
+        recognitionLookup?.cancel()
+        recognitionLookup = nil
+        recognitionGeneration &+= 1
+        isSavingRecognition = false
+        isRecognitionTimedOut = false
         songMetadata = nil
         artworkData = nil
         isIdentifyingSong = false
@@ -374,15 +636,97 @@ final class AppModel {
 
     func dismissError() {
         if case .failed = phase { phase = .idle }
+        // A link that was waiting behind the failed import starts only now, so
+        // the failure is read before the next tab replaces the card.
+        startQueuedLink()
+    }
+
+    /// Stops the work the card is showing. The card clears at once, and the
+    /// pipeline checks cancellation between windows, so the model stops rather
+    /// than finishing behind a dismissed card.
+    func cancelWork() {
+        cancelImport(clearingQueuedLinks: true)
+    }
+
+    /// Stops the inbox import a URL outranks. Unlike the user's Cancel, this
+    /// keeps links already queued behind it: the URL replaces the share, not
+    /// the hand-offs that were waiting for the app to be free.
+    private func cancelInboxImport() {
+        cancelImport(clearingQueuedLinks: false)
+    }
+
+    private func cancelImport(clearingQueuedLinks: Bool) {
+        guard isWorking else { return }
+        releaseScreenAwake(clearingQueuedLinks: clearingQueuedLinks)
+        job?.cancel()
+        job = nil
+        transcription?.cancel()
+        transcription = nil
+        phase = .idle
+    }
+
+    // MARK: - Screen awake
+
+    /// Reconciles the app-wide idle timer with the current import and app
+    /// state. Called by the app root on scene transitions and by every import
+    /// lifecycle path, so finish, failure, cancel and background all converge
+    /// here. Only `.background` releases the hold; transient `.inactive`
+    /// overlays such as Control Center must not stop a running download.
+    /// Deriving activity from `UIApplication.applicationState` also keeps one
+    /// inactive iPad window from releasing an import running in another.
+    func syncScreenAwake() {
+        let shouldStayAwake = UIApplication.shared.applicationState != .background
+            && activeImportGeneration != nil
+        UIApplication.shared.isIdleTimerDisabled = shouldStayAwake
+    }
+
+    /// Called from the import task's defer. The generation check keeps a task
+    /// that was replaced by a newer import from releasing the newer hold.
+    private func endImport(generation: Int) {
+        guard generation == importGeneration else { return }
+        activeImportGeneration = nil
+        externalImport.importEnded()
+        syncScreenAwake()
+        startQueuedLink()
+    }
+
+    /// A link that arrived while this import was running waited for it instead
+    /// of being dropped. It starts on a fresh turn, now that the job has fully
+    /// unwound, and its tab replaces the one this import showed; a tab that was
+    /// already saved stays in the library.
+    private func startQueuedLink() {
+        guard !queuedLinks.isEmpty else { return }
+        // A failure card explains what went wrong with the user's own import.
+        // The waiting link starts when that card is dismissed, not over it.
+        if case .failed = phase { return }
+        let link = queuedLinks.removeFirst()
+        Task { @MainActor [weak self] in self?.importLink(link) }
+    }
+
+    /// Invalidates the current import and releases the hold immediately. Used
+    /// by Cancel and New before their tasks have unwound, and by the URL that
+    /// replaces an inbox import.
+    private func releaseScreenAwake(clearingQueuedLinks: Bool = true) {
+        importGeneration &+= 1
+        activeImportGeneration = nil
+        externalImport.importEnded()
+        // Cancelling or resetting discards links that were waiting for the
+        // import it replaces. A URL that replaces the inbox import keeps them.
+        if clearingQueuedLinks { queuedLinks.removeAll() }
+        syncScreenAwake()
     }
 
     // MARK: - Pipeline
 
     private func run(
-        _ firstStep: String = "Opening audio…",
-        _ acquire: @escaping @Sendable () async throws -> AcquiredAudio
+        _ firstStage: WorkStage = .openingAudio,
+        _ acquire: @escaping @Sendable (AudioDownloadProgressReporter) async throws -> AcquiredAudio
     ) {
         guard !isWorking else { return }
+        importGeneration &+= 1
+        let generation = importGeneration
+        activeImportGeneration = generation
+        syncScreenAwake()
         // Whatever prompted this import wins: a recording still running would
         // otherwise keep the microphone open behind the work.
         if recorder.isRecording { cancelRecording() }
@@ -394,23 +738,60 @@ final class AppModel {
         // working card is what the user sees.
         document = nil
         clearSongState()
-        phase = .working(firstStep)
+        phase = .working(firstStage)
         job?.cancel()
+        transcription?.cancel()
+
+        let expectedLabel = firstStage.label
+        let progress = AudioDownloadProgressReporter { [weak self] update in
+            Task { @MainActor [weak self] in
+                self?.applyProgress(update, generation: generation, expectedLabel: expectedLabel)
+            }
+        }
 
         job = Task { [weak self] in
             guard let self else { return }
+            // Finish, failure, cancellation and replacement all reach this.
+            defer { self.endImport(generation: generation) }
+            var temporarySource: URL?
+            // A failed library save still shows the tab playing from this file,
+            // so the copy stays while the player points at it. A successful save
+            // has already moved it, which makes this a no-op.
+            defer {
+                if let temporarySource,
+                   self.originalPlayer.sourceURL?.standardizedFileURL
+                    != temporarySource.standardizedFileURL {
+                    self.removeTemporarySource(temporarySource)
+                }
+            }
             do {
-                let acquired = try await acquire()
+                let acquired = try await acquire(progress)
+                temporarySource = acquired.sourceURL
+                try Task.checkCancellation()
+                if let latest = progress.latestUpdate {
+                    self.applyProgress(
+                        latest,
+                        generation: generation,
+                        expectedLabel: expectedLabel
+                    )
+                }
+                // Progress is reported from the downloader through a queued
+                // main-actor update. Give the final 100% update a turn before
+                // replacing the download stage with the model phase.
+                await Task.yield()
                 try Task.checkCancellation()
 
-                self.phase = .working("Listening for notes…")
+                self.phase = .working(.listening)
                 let audio = acquired.audio
-                let result = try await Task.detached(priority: .userInitiated) {
+                // Keep the handle: cancelling the job alone would leave this
+                // detached run going with nobody waiting for it.
+                let work = Task.detached(priority: .userInitiated) {
                     try BasicPitchPipeline.transcribe(audio)
-                }.value
+                }
+                self.transcription = work
+                let result = try await work.value
                 try Task.checkCancellation()
 
-                self.phase = .working("Writing the tab…")
                 await self.finish(
                     result,
                     fallbackTitle: acquired.title,
@@ -418,12 +799,32 @@ final class AppModel {
                 )
             } catch is CancellationError {
                 // A superseded job must not clear the phase of the import that
-                // replaced it.
-                if !self.isWorking { self.phase = .idle }
+                // replaced it, including the error card a replacement URL just
+                // showed.
+                if generation == importGeneration, !self.isWorking { self.phase = .idle }
             } catch {
-                self.phase = .failed(error.localizedDescription)
+                // A cancelled or superseded job must not replace the card of
+                // the import that superseded it.
+                if generation == importGeneration, !Task.isCancelled {
+                    self.phase = .failed(error.localizedDescription)
+                }
             }
         }
+    }
+
+    /// Applies one progress update only while the import that owns it still
+    /// shows its first stage. A late update from a cancelled or superseded
+    /// import cannot replace the stage of the import that replaced it.
+    private func applyProgress(
+        _ update: AudioDownloadProgress,
+        generation: Int,
+        expectedLabel: String
+    ) {
+        guard importGeneration == generation else { return }
+        guard case .working(let stage) = phase,
+              stage.label == expectedLabel
+        else { return }
+        phase = .working(stage.applying(update))
     }
 
     private func finish(
@@ -431,14 +832,16 @@ final class AppModel {
         fallbackTitle: String,
         sourceURL: URL
     ) async {
+        // A cancel that lands between the model and this call must not put a tab
+        // on screen the user already dismissed.
+        guard !Task.isCancelled else { return }
         // The tab is written before any network work, so a slow or failed
         // lookup can never cost the transcription. The song is named afterwards,
         // and a filename can dwarf the stored limit, so it is clamped first.
         let song = SongMetadata(title: fallbackTitle, source: .filename).clamped()
         cancelScrub()
-        lastResult = result
-        lastTitle = song.title
 
+        phase = .working(.writing)
         let built = TabDocumentBuilder.build(
             result: result,
             title: song.title,
@@ -450,7 +853,8 @@ final class AppModel {
         // Keep an all-dropped result visible: the capo/transpose controls must
         // stay reachable so the player can recover from a setting that removed
         // every note. The empty document carries the drop report.
-        phase = .working("Saving tab…")
+        guard !Task.isCancelled else { return }
+        phase = .working(.saving)
         let saved = await saveFinishedTab(
             result,
             song: song,
@@ -459,12 +863,17 @@ final class AppModel {
             capo: capo,
             transpose: transpose
         )
-        // A superseded job must not put its tab over the one that replaced it.
-        // The save above still stands, so the work is not lost.
-        guard !Task.isCancelled else { return }
+        // A cancelled save already landed on disk and in the listing; drop both
+        // so a tab the user never saw cannot be opened from Recent.
+        if Task.isCancelled {
+            if let id = saved.id { await discardSavedTab(id) }
+            return
+        }
 
         originalPlayer.load(url: saved.audioURL)
         playbackMode = .tab
+        lastResult = result
+        lastTitle = song.title
         document = built
         // A failed library save still shows the tab; it just has no record to
         // correct later, so the edit pencil stays hidden and nothing is named.
@@ -479,24 +888,58 @@ final class AppModel {
         }
     }
 
-    /// Names a tab that is already on disk. Nothing waits on this: the song card
-    /// shows an identifying line until the lookup settles, and the tab stays
-    /// usable throughout. A match is written back through the library, so it
-    /// survives relaunch just like a manual correction.
+    /// Names a freshly saved tab. The audio is the library's copy from the save,
+    /// so the lookup can start without another disk read.
     private func identifySong(for id: UUID, audioURL: URL) {
+        beginRecognition(for: id) {
+            try await SongRecognitionService.identify(audioURL: audioURL)
+        }
+    }
+
+    /// Names the open saved tab from its stored audio. This is how a tab saved
+    /// before recognition existed, or one whose first lookup failed, gets a
+    /// match without every field being typed by hand.
+    func identifySavedSong() {
+        guard canIdentifySavedSong, let id = savedTabID else { return }
+        let library = self.library
+        beginRecognition(for: id) {
+            let loaded = try await library.load(id)
+            return try await SongRecognitionService.identify(audioURL: loaded.audioURL)
+        }
+    }
+
+    /// Starts one lookup and its deadline. Loading the audio is part of the
+    /// operation, so a missing stored file is reported through the same card
+    /// message as a catalog failure. The generation token keeps a late answer
+    /// from an older attempt out of a newer one.
+    private func beginRecognition(
+        for id: UUID,
+        operation: @escaping @Sendable () async throws -> RecognizedSong?
+    ) {
         recognitionTask?.cancel()
+        recognitionLookup?.cancel()
+        recognitionGeneration &+= 1
+        let generation = recognitionGeneration
         isIdentifyingSong = true
+        isSavingRecognition = false
+        isRecognitionTimedOut = false
         recognitionMessage = nil
 
+        // Create the lookup before the outer task so a second attempt cannot
+        // have its tracked lookup replaced by a late-starting older task.
+        let lookup = Task { try await operation() }
+        recognitionLookup = lookup
+
         recognitionTask = Task { [weak self] in
-            let lookup = Task { try await SongRecognitionService.identify(audioURL: audioURL) }
             // A one-shot ShazamKit match cannot be cancelled, so the watchdog
             // clears the card itself instead of waiting for the lookup to notice.
             let watchdog = Task { [weak self] in
                 try? await Task.sleep(nanoseconds: Self.recognitionTimeout)
                 guard !Task.isCancelled else { return }
+                // Publish the reason before cancelling, so a cancellation that
+                // resolves first cannot make the deadline look unexplained.
+                await self?.timeOutRecognition(for: id, generation: generation)
                 lookup.cancel()
-                await self?.timeOutRecognition(for: id)
             }
             defer { watchdog.cancel() }
 
@@ -506,14 +949,26 @@ final class AppModel {
             } catch {
                 outcome = .failure(error)
             }
-            await self?.applyRecognition(outcome, to: id)
+            await self?.applyRecognition(outcome, to: id, generation: generation)
+            self?.clearRecognitionLookup(generation: generation)
         }
     }
 
-    /// Shows the deadline even when the catalog never answers.
-    private func timeOutRecognition(for id: UUID) async {
+    /// Releases the finished lookup unless a newer attempt has replaced it.
+    private func clearRecognitionLookup(generation: Int) {
+        guard generation == recognitionGeneration else { return }
+        recognitionLookup = nil
+    }
+
+    /// Shows the deadline even when the catalog never answers. A match that
+    /// was already on its way is allowed to land and clear this message; a
+    /// retry or an edit starts a new generation, so it cannot settle a newer
+    /// attempt.
+    private func timeOutRecognition(for id: UUID, generation: Int) async {
+        guard generation == recognitionGeneration else { return }
         guard savedTabID == id, isIdentifyingSong else { return }
         isIdentifyingSong = false
+        isRecognitionTimedOut = true
         recognitionMessage = SongRecognitionError.timedOut.localizedDescription
     }
 
@@ -521,20 +976,24 @@ final class AppModel {
     /// record or a manual correction always wins over a late machine guess.
     private func applyRecognition(
         _ outcome: Result<RecognizedSong?, Error>,
-        to id: UUID
+        to id: UUID,
+        generation: Int
     ) async {
         guard savedTabID == id,
+              generation == recognitionGeneration,
               let current = songMetadata,
               !current.isUserEdited
         else { return }
 
-        isIdentifyingSong = false
         switch outcome {
         case .success(let recognized):
+            isRecognitionTimedOut = false
             guard let recognized else {
-                recognitionMessage = "No song match. Add the details yourself."
+                isIdentifyingSong = false
+                recognitionMessage = "No song match. Try again, or add the details yourself."
                 return
             }
+            isSavingRecognition = true
             do {
                 let loaded = try await library.updateSong(
                     id,
@@ -542,19 +1001,53 @@ final class AppModel {
                     artworkData: recognized.artworkData,
                     replacingUserEdit: false
                 )
-                guard savedTabID == id else { return }
+                // The record on disk changed, so any listing already in flight
+                // must not put the old filename or cover back on screen.
+                libraryRevision += 1
+                guard generation == recognitionGeneration,
+                      savedTabID == id
+                else {
+                    if generation == recognitionGeneration {
+                        isSavingRecognition = false
+                    }
+                    return
+                }
+                isSavingRecognition = false
+                isIdentifyingSong = false
+                isRecognitionTimedOut = false
                 recognitionMessage = nil
                 applySongRecord(loaded, artwork: recognized.artworkData)
             } catch TabLibraryError.songWasEdited {
                 // The user corrected the details while this lookup was running.
+                if generation == recognitionGeneration {
+                    isSavingRecognition = false
+                    isIdentifyingSong = false
+                }
                 return
             } catch {
+                guard generation == recognitionGeneration else { return }
+                isSavingRecognition = false
+                isIdentifyingSong = false
+                isRecognitionTimedOut = false
                 recognitionMessage = "Matched \(recognized.metadata.title), but the details couldn't be saved."
             }
         case .failure(let error):
-            // The watchdog has already explained a timeout, and a superseded tab
-            // has nothing to say.
-            if error is CancellationError { return }
+            // The watchdog already explained this attempt; a late failure has
+            // nothing more useful to say. A superseded tab has nothing at all.
+            if isRecognitionTimedOut { return }
+            if error is CancellationError {
+                guard generation == recognitionGeneration else { return }
+                isIdentifyingSong = false
+                // The watchdog cancels the lookup before it sets the timeout
+                // message, so the cancellation can arrive first. Keep the reason.
+                if recognitionMessage == nil {
+                    recognitionMessage = SongRecognitionError.timedOut.localizedDescription
+                    isRecognitionTimedOut = true
+                }
+                return
+            }
+            guard generation == recognitionGeneration else { return }
+            isIdentifyingSong = false
             recognitionMessage = error.localizedDescription
         }
     }
@@ -626,8 +1119,16 @@ final class AppModel {
         lastResult = nil
         lastTitle = ""
         clearSongState()
-        phase = .working("Opening tab…")
+        phase = .working(.openingTab)
         job?.cancel()
+        // Release the last import's result; nothing is waiting for it now.
+        transcription?.cancel()
+        transcription = nil
+        // Opening a tab is not an import, but it still owns the card. A
+        // generation keeps a cancelled load from clearing a newer import's
+        // phase, and a link that arrives meanwhile waits for this work.
+        importGeneration &+= 1
+        let generation = importGeneration
 
         job = Task { [weak self] in
             guard let self else { return }
@@ -655,12 +1156,24 @@ final class AppModel {
                 self.applySongRecord(loaded, artwork: artwork)
                 self.recognitionMessage = nil
                 self.phase = .idle
+                // A link that arrived while the tab was opening waited for it.
+                self.startQueuedLink()
             } catch is CancellationError {
-                if !self.isWorking { self.phase = .idle }
+                if generation == importGeneration, !self.isWorking { self.phase = .idle }
             } catch {
-                self.phase = .failed(error.localizedDescription)
+                if generation == importGeneration, !Task.isCancelled {
+                    self.phase = .failed(error.localizedDescription)
+                }
             }
         }
+    }
+
+    /// Drops a record whose save was cancelled. The row was published when the
+    /// save landed, so the listing and its revision go with the folder.
+    private func discardSavedTab(_ id: UUID) async {
+        try? await library.delete(id)
+        libraryRevision += 1
+        recentTabs.removeAll { $0.id == id }
     }
 
     /// Copies the raw note events and source audio into the on-device library
@@ -731,6 +1244,11 @@ final class AppModel {
         // to land after it.
         recognitionTask?.cancel()
         recognitionTask = nil
+        recognitionLookup?.cancel()
+        recognitionLookup = nil
+        recognitionGeneration &+= 1
+        isSavingRecognition = false
+        isRecognitionTimedOut = false
         isIdentifyingSong = false
         let previous = songMetadata
         songMetadata = song
@@ -798,6 +1316,16 @@ final class AppModel {
               remaining.isEmpty
         else { return }
         try? FileManager.default.removeItem(at: parent)
+    }
+}
+
+/// Keeps the picked-file copy failure message the same as it was when the
+/// copy happened outside the import task.
+private struct PickedFileImportError: LocalizedError {
+    let message: String
+
+    var errorDescription: String? {
+        "Couldn't open that file. \(message)"
     }
 }
 

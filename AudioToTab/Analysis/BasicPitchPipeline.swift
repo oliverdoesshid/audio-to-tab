@@ -66,6 +66,9 @@ enum BasicPitchPipeline {
         onsetRows.reserveCapacity(windowCount * sliceLength)
 
         for windowIndex in 0..<windowCount {
+            // Cancel stops the run at the next window boundary rather than
+            // decoding a file nobody is waiting for.
+            try Task.checkCancellation()
             let start = windowIndex * windowHop
             let window = Array(padded[start..<(start + audioNSamples)])
 

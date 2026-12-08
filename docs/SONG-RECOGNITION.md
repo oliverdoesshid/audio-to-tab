@@ -14,6 +14,7 @@ manual correction travel the same path.
 ```
 audio file (already decoded for transcription)
   ──▶ tab.json schema 3 written with the filename as its title
+  ──▶ Identify with Shazam on an unidentified saved tab reads the library audio
   ──▶ AVAssetReader, 44.1 kHz mono float, first 12 s
   ──▶ SHSignature (one-way, not the file)
   ──▶ SHSession  ──▶ matched title, artist, ISRC, Shazam artwork URL
@@ -37,6 +38,15 @@ match cannot be cancelled — only `SHManagedSession` offers `cancel()` — so t
 runs in the background with a watchdog that clears the song card after 25 seconds
 instead of waiting for the catalog to answer.
 
+**Existing tabs.** The result card shows **Identify with Shazam** when the open tab has a
+saved record, its title still comes from the filename, and the user has not edited it.
+The action reads the library's copy of the source audio and runs the same match,
+MusicBrainz and cover path. This is how tabs saved before naming existed, and clips
+whose first lookup found nothing or failed, get a name without retyping every field.
+A successful match is written through `library.updateSong` with
+`replacingUserEdit: false`, so the card, tab title and Recent row update in place. A
+hand-edited tab hides the action, and a late answer cannot replace a correction.
+
 **Release data.** `MusicMetadataClient` queries MusicBrainz's recording search. If the
 match carries an ISRC it searches by ISRC first, waits 1.1 seconds (the API asks for at
 most one request per second), and otherwise searches by `recording` and `artist` with
@@ -58,15 +68,17 @@ must be at most 8 MB; a source larger than 25 MB is refused before decoding.
 
 | Receiver | What it gets | When |
 | --- | --- | --- |
-| ShazamKit | A one-way acoustic signature of the first 12 s | Every finished clip |
+| ShazamKit | A one-way acoustic signature of the first 12 s | Every finished clip, and each **Identify with Shazam** tap on a saved tab |
 | MusicBrainz | The matched title and artist, or the ISRC | Only after a Shazam match |
 | Cover Art Archive | A release identifier, as a URL path | Only after a MusicBrainz hit |
 
 The recording itself is never uploaded, and transcription never makes a request. No
-personal identifier, account or device ID is attached. Nothing is sent when a clip is
-never finished, when the phone is offline, or when the user edits the details by hand.
-Identification starts only after the tab has been written, so it cannot hold up or
-endanger the transcription.
+personal identifier, account or device ID is attached. Automatic identification sends
+nothing when a clip is never finished, when the phone is offline, or when the user edits
+the details by hand; **Identify with Shazam** sends the saved tab's signature only when the
+user taps it. Automatic identification starts only after the tab has been written, and
+the manual lookup reads the saved copy, so neither can hold up or endanger the
+transcription.
 
 The app privacy manifest therefore declares **Audio Data** (not linked, not used for
 tracking, app functionality) alongside the public user content that community sharing
@@ -130,9 +142,9 @@ about a correction is sent anywhere.
 | Situation | What the user sees |
 | --- | --- |
 | Clip under 3 s | Filename title; "Keep at least three seconds of audio so the song can be identified." |
-| No catalog match | Filename title; "No song match. Add the details yourself." |
+| No catalog match | Filename title; "No song match. Try again, or add the details yourself." |
 | Offline or catalog error | Filename title; the service's error line on the card |
-| Lookup past the 25 s deadline | Filename title; "Song matching took too long." while the tab stays usable |
+| Lookup past the 25 s deadline | Filename title and "Song matching took too long."; a match already on its way can still land while the tab stays usable |
 | Tab changed or corrected first | The late match is dropped, so a newer tab or your edit wins |
 | MusicBrainz has no release | Shazam title and artist, no album or date |
 | No front cover anywhere | The placeholder note; the text fields still fill in |
@@ -160,11 +172,11 @@ normalization and validation.
 
 `bun tools/check-project.mjs` checks the source wiring: the ShazamKit and MusicBrainz
 client, the signature minimum, artwork normalization, the model's recognition state and
-deadline, the card and editor, the Recent thumbnail and artist, the privacy declaration,
-and the README/schema documentation.
+deadline, the manual identify action, the card and editor, the Recent thumbnail and artist,
+the privacy declaration, and the README/schema documentation.
 
 **Not verified:** ShazamKit itself has never run. Matching requires a signed build on a
 device, and the build host has neither. The MusicBrainz and Cover Art Archive query
 shapes were exercised by hand against the live services, but the app's own request path,
 the signature reader, the background lookup and the whole edit sheet have only been
-compiled. Use the N1–N6 rows in [DEVICE-SMOKE.md](DEVICE-SMOKE.md) as the release gate.
+compiled. Use the N1–N7 rows in [DEVICE-SMOKE.md](DEVICE-SMOKE.md) as the release gate.

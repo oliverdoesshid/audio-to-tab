@@ -7,8 +7,11 @@ import { join } from 'node:path';
 
 const APP_BUNDLE_ID = 'com.oliverdoesshid.audiototab';
 const EXT_BUNDLE_ID = 'com.oliverdoesshid.audiototab.share';
+const SIDELOAD_BUNDLE_ID = 'com.oliverdoesshid.audiototab.sideload';
 const APP_GROUP = 'group.com.oliverdoesshid.audiototab';
 const CLOUD_CONTAINER = 'iCloud.com.oliverdoesshid.audiototab';
+const APP_SCHEME = 'audiototab';
+const SIDELOAD_SCHEME = 'audiototabsideload';
 
 const problems = [];
 const shadows = [];
@@ -145,7 +148,7 @@ for (const phase of sourceIds) {
 }
 
 const syncGroups = target.fileSystemSynchronizedGroups ?? [];
-if (syncGroups.length !== 1) fail(`expected one synchronized group, got ${syncGroups.length}`);
+if (syncGroups.length > 1) fail(`expected at most one synchronized group, got ${syncGroups.length}`);
 for (const id of syncGroups) {
   const group = objects[id];
   if (!group) { fail(`missing synchronized group ${id}`); continue; }
@@ -155,9 +158,15 @@ for (const id of syncGroups) {
   if ('explicitFileTypes' in group || 'explicitFolders' in group) fail('group still has legacy keys');
 }
 
+// A synchronized group is the checked-in layout. XcodeGen may emit ordinary
+// groups with explicit file references instead; both must pass this check.
+const appGroupPath = syncGroups.length ? objects[syncGroups[0]].path : 'AudioToTab';
+
 const mainGroup = objects[projectObject.mainGroup];
 if (!mainGroup || mainGroup.isa !== 'PBXGroup') fail('mainGroup is not a PBXGroup');
-if (!mainGroup.children?.includes(syncGroups[0])) fail('main group does not contain the synchronized group');
+if (syncGroups.length && !mainGroup.children?.includes(syncGroups[0])) {
+  fail('main group does not contain the synchronized group');
+}
 
 const productRefGroup = objects[projectObject.productRefGroup];
 if (!productRefGroup) fail('productRefGroup missing');
@@ -180,7 +189,7 @@ for (const key of ['PRODUCT_BUNDLE_IDENTIFIER', 'GENERATE_INFOPLIST_FILE', 'SDKR
 const targetEntries = (projectObject.targets ?? [])
   .map((id) => [id, objects[id]])
   .filter(([, target]) => target);
-const appEntry = targetEntries.find(([, t]) => t.productType === 'com.apple.product-type.application');
+const appEntry = targetEntries.find(([, t]) => t.name === 'AudioToTab');
 const extEntry = targetEntries.find(([, t]) => t.productType === 'com.apple.product-type.app-extension');
 const appTarget = appEntry?.[1];
 const extTarget = extEntry?.[1];
@@ -191,24 +200,27 @@ if (!extTarget) fail('no app-extension target');
 const extSyncGroups = extTarget?.fileSystemSynchronizedGroups ?? [];
 const extSyncGroup = extSyncGroups.length === 1 ? objects[extSyncGroups[0]] : null;
 if (extTarget) {
-  if (extSyncGroups.length !== 1) {
-    fail(`expected one extension synchronized group, got ${extSyncGroups.length}`);
-  } else if (!extSyncGroup) {
-    fail(`missing extension synchronized group ${extSyncGroups[0]}`);
-  } else {
-    if (extSyncGroup.isa !== 'PBXFileSystemSynchronizedRootGroup') {
-      fail(`extension group ${extSyncGroups[0]} is ${extSyncGroup.isa}`);
-    }
-    if (extSyncGroup.path !== 'AudioToTabShare') fail(`extension group path is ${extSyncGroup.path}`);
-    if (extSyncGroup.sourceTree !== '<group>') fail(`extension group sourceTree is ${extSyncGroup.sourceTree}`);
-    if ('explicitFileTypes' in extSyncGroup || 'explicitFolders' in extSyncGroup) {
-      fail('extension group still has legacy keys');
-    }
-    if (!mainGroup?.children?.includes(extSyncGroups[0])) {
-      fail('main group does not contain the extension synchronized group');
+  if (extSyncGroups.length > 1) {
+    fail(`expected at most one extension synchronized group, got ${extSyncGroups.length}`);
+  } else if (extSyncGroups.length === 1) {
+    if (!extSyncGroup) {
+      fail(`missing extension synchronized group ${extSyncGroups[0]}`);
+    } else {
+      if (extSyncGroup.isa !== 'PBXFileSystemSynchronizedRootGroup') {
+        fail(`extension group ${extSyncGroups[0]} is ${extSyncGroup.isa}`);
+      }
+      if (extSyncGroup.path !== 'AudioToTabShare') fail(`extension group path is ${extSyncGroup.path}`);
+      if (extSyncGroup.sourceTree !== '<group>') fail(`extension group sourceTree is ${extSyncGroup.sourceTree}`);
+      if ('explicitFileTypes' in extSyncGroup || 'explicitFolders' in extSyncGroup) {
+        fail('extension group still has legacy keys');
+      }
+      if (!mainGroup?.children?.includes(extSyncGroups[0])) {
+        fail('main group does not contain the extension synchronized group');
+      }
     }
   }
 }
+const extGroupPath = extSyncGroup?.path ?? 'AudioToTabShare';
 
 const configurationObjects = (target) =>
   (objects[target.buildConfigurationList]?.buildConfigurations ?? [])
@@ -222,6 +234,66 @@ const sourcePaths = (target) =>
     .flatMap((phase) => (phase.files ?? []).map((id) => objects[id]?.fileRef))
     .map((id) => objects[id]?.path)
     .filter(Boolean);
+
+const sideloadEntry = targetEntries.find(([, t]) => t.name === 'AudioToTabSideload');
+if (!sideloadEntry) fail('no AudioToTabSideload target');
+if (sideloadEntry) {
+  const compiled = sourcePaths(sideloadEntry[1]);
+  for (const file of [
+    'AppModel.swift',
+    'AudioLinkImporter.swift',
+    'ImportLinkView.swift',
+    'ShareInbox.swift',
+    'YouTubeExtractor.swift',
+  ]) {
+    if (!compiled.includes(file)) fail(`AudioToTabSideload does not compile ${file}`);
+  }
+}
+if (appTarget) {
+  for (const config of configurationObjects(appTarget)) {
+    if (String(config.buildSettings?.CODE_SIGN_ENTITLEMENTS ?? '').includes('Sideload')) {
+      fail(`AudioToTab ${config.name}: uses the Sideload entitlements`);
+    }
+    if (String(config.buildSettings?.INFOPLIST_FILE ?? '').includes('Sideload')) {
+      fail(`AudioToTab ${config.name}: uses the Sideload Info.plist`);
+    }
+  }
+}
+if (sideloadEntry) {
+  const sideloadTarget = sideloadEntry[1];
+  const installPhase = (sideloadTarget.buildPhases ?? [])
+    .map((id) => objects[id])
+    .find((phase) => phase?.isa === 'PBXShellScriptBuildPhase');
+  if (!installPhase || !String(installPhase.shellScript ?? '').includes('install-python.sh')) {
+    fail('AudioToTabSideload has no install-python build phase');
+  }
+  if (!(sideloadTarget.packageProductDependencies ?? []).length) {
+    fail('AudioToTabSideload does not link the YTDLP package');
+  }
+  for (const [name, target] of [
+    ['AudioToTab', appTarget],
+    ['AudioToTabShare', extTarget],
+  ]) {
+    if (!target) fail(`no ${name} target`);
+    else if ((target.packageProductDependencies ?? []).length) {
+      fail(`${name} must stay package-free; the YouTube extractor belongs to the Sideload target`);
+    }
+  }
+  for (const config of configurationObjects(sideloadTarget)) {
+    if (!String(config.buildSettings?.PRODUCT_BUNDLE_IDENTIFIER ?? '').includes('sideload')) {
+      fail(`AudioToTabSideload ${config.name}: bundle id is not the sideload id`);
+    }
+    if (!String(config.buildSettings?.INFOPLIST_FILE ?? '').includes('AudioToTab-Sideload-Info.plist')) {
+      fail(`AudioToTabSideload ${config.name}: wrong Info.plist`);
+    }
+    if (!String(config.buildSettings?.CODE_SIGN_ENTITLEMENTS ?? '').includes('AudioToTab-Sideload.entitlements')) {
+      fail(`AudioToTabSideload ${config.name}: wrong entitlements file`);
+    }
+    if (!String(config.buildSettings?.SWIFT_ACTIVE_COMPILATION_CONDITIONS ?? '').includes('SIDELOAD')) {
+      fail(`AudioToTabSideload ${config.name}: SIDELOAD condition is missing`);
+    }
+  }
+}
 
 if (appTarget && extTarget) {
   const phases = (appTarget.buildPhases ?? []).map((id) => objects[id]).filter(Boolean);
@@ -310,6 +382,7 @@ const signingFiles = [
   'Config/AudioToTab.entitlements',
   'Config/AudioToTabShare.entitlements',
   'Config/AudioToTab-Info.plist',
+  'Config/AudioToTab-Sideload-Info.plist',
   'Config/AudioToTabShare-Info.plist',
   'README.md',
   'docs/TESTFLIGHT.md',
@@ -406,9 +479,23 @@ const projectTargetBlock = (name) => {
 };
 const hasYML = (block, text) => block.split(/\r?\n/).some((line) => line.trim() === text);
 const appProjectYML = projectTargetBlock('AudioToTab');
+const sideloadProjectYML = projectTargetBlock('AudioToTabSideload');
+if (!sideloadProjectYML) {
+  fail('project.yml has no AudioToTabSideload target block');
+} else {
+  if (!hasYML(sideloadProjectYML, 'SWIFT_ACTIVE_COMPILATION_CONDITIONS: SIDELOAD')) {
+    fail('project.yml Sideload target does not set the SIDELOAD condition');
+  }
+  if (!hasYML(sideloadProjectYML, '- package: YTDLP')) {
+    fail('project.yml Sideload target does not link YTDLP');
+  }
+}
 const extProjectYML = projectTargetBlock('AudioToTabShare');
 if (!appProjectYML) fail('project.yml has no AudioToTab target block');
 if (!extProjectYML) fail('project.yml has no AudioToTabShare target block');
+if (!projectYML.includes('install-python.sh')) {
+  fail('project.yml has no install-python build phase');
+}
 if (!projectYML.includes('bundleIdPrefix: com.oliverdoesshid')) {
   fail('project.yml does not use the expected bundle-id prefix');
 }
@@ -438,6 +525,15 @@ if (!hasYML(appProjectYML, 'ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon')) {
 }
 if (!hasYML(appProjectYML, `- CFBundleURLName: ${APP_BUNDLE_ID}`)) {
   fail('project.yml CFBundleURLName does not use the app bundle id');
+}
+if (!hasYML(appProjectYML, `- ${APP_SCHEME}`)) {
+  fail('project.yml app target does not register the audiototab URL scheme');
+}
+if (!hasYML(sideloadProjectYML, `- ${SIDELOAD_SCHEME}`)) {
+  fail('project.yml Sideload target does not register its own URL scheme');
+}
+if (hasYML(sideloadProjectYML, `- ${APP_SCHEME}`)) {
+  fail('project.yml Sideload target still registers the normal app scheme');
 }
 if (!readFileSync('Shared/ShareInbox.swift', 'utf8').includes(`static let appGroup = "${APP_GROUP}"`)) {
   fail('ShareInbox.appGroup does not match the signing identity');
@@ -481,6 +577,27 @@ const appInfoPlist = readFileSync('Config/AudioToTab-Info.plist', 'utf8');
 if (!appInfoPlist.includes(`<string>${APP_BUNDLE_ID}</string>`)) {
   fail('CFBundleURLName does not use the app bundle id');
 }
+const sideloadInfoPlist = readFileSync('Config/AudioToTab-Sideload-Info.plist', 'utf8');
+const urlSchemes = (text) => {
+  const block = text.match(/<key>CFBundleURLSchemes<\/key>\s*<array>([\s\S]*?)<\/array>/);
+  return block
+    ? [...block[1].matchAll(/<string>([^<]+)<\/string>/g)].map((match) => match[1])
+    : [];
+};
+const appSchemes = urlSchemes(appInfoPlist);
+const sideloadSchemes = urlSchemes(sideloadInfoPlist);
+if (!appSchemes.includes(APP_SCHEME)) {
+  fail(`the app Info.plist does not register ${APP_SCHEME}`);
+}
+if (!sideloadSchemes.includes(SIDELOAD_SCHEME)) {
+  fail(`the Sideload Info.plist does not register ${SIDELOAD_SCHEME}`);
+}
+if (sideloadSchemes.includes(APP_SCHEME)) {
+  fail('the Sideload Info.plist still registers the normal app scheme');
+}
+if (!sideloadInfoPlist.includes(`<string>${SIDELOAD_BUNDLE_ID}</string>`)) {
+  fail('the Sideload CFBundleURLName does not use its bundle id');
+}
 if (!appInfoPlist.includes('<key>ITSAppUsesNonExemptEncryption</key>')) {
   fail('the app Info.plist does not answer export compliance');
 }
@@ -494,7 +611,7 @@ for (const [label, manifest] of [
   ['app', 'AudioToTab/PrivacyInfo.xcprivacy'],
   ['share extension', 'AudioToTabShare/PrivacyInfo.xcprivacy'],
 ]) {
-  const targetFolder = label === 'app' ? objects[syncGroups[0]]?.path : extSyncGroup?.path;
+  const targetFolder = label === 'app' ? appGroupPath : extGroupPath;
   if (!targetFolder || !manifest.startsWith(`${targetFolder}/`)) {
     fail(`${label} manifest ${manifest} is outside its synchronized group`);
   }
@@ -543,12 +660,11 @@ if (!existsSync(iconContentsPath)) {
 
 console.log(`pbxproj: ${ids.length} objects, ${referenceCount} id references, all resolved.`);
 console.log(`pbxproj: target "${target.name}" (${target.productType}) with ${buildConfigIds.length} configurations;`);
-console.log(`pbxproj: synchronized group "${objects[syncGroups[0]].path}" -> ${settings.PRODUCT_BUNDLE_IDENTIFIER ?? '(target level)'}`);
+console.log(`pbxproj: app sources at "${appGroupPath}" -> ${settings.PRODUCT_BUNDLE_IDENTIFIER ?? '(target level)'}`);
 
 // ------------------------------------------------------ bundled sample clip
 
 const samplePath = 'AudioToTab/Resources/Sample-Riff.wav';
-const appGroupPath = objects[syncGroups[0]].path;
 if (!samplePath.startsWith(`${appGroupPath}/`)) {
   fail(`${samplePath} is outside the synchronized group, so it would never be bundled`);
 }
@@ -631,6 +747,22 @@ if (!wavLookup) {
 }
 if (!readFileSync('AudioToTab/Views/HomeView.swift', 'utf8').includes('model.trySample()')) {
   fail('the home screen has no sample button');
+}
+
+// The Sideload extractor downloads in-process, so a locked screen suspends it.
+// The idle-timer hold must be scoped to the import and released on scene loss.
+const appEntrySource = readFileSync('AudioToTab/App/AudioToTabApp.swift', 'utf8');
+if (!modelSource.includes('UIApplication.shared.isIdleTimerDisabled')) {
+  fail('AppModel never disables the idle timer for an import');
+}
+if (!modelSource.includes('activeImportGeneration')) {
+  fail('AppModel has no import-scoped idle-timer hold');
+}
+if (!modelSource.includes('func syncScreenAwake(')) {
+  fail('AppModel cannot release the idle-timer hold when the app backgrounds');
+}
+if (!appEntrySource.includes('model.syncScreenAwake(')) {
+  fail('the app root never reports scene activity to the model');
 }
 
 // ------------------------------------------------------ melody voice wiring
@@ -828,6 +960,9 @@ if (!finishBody.includes('voice: .fullMix')) {
 
 const playerSource = readFileSync('AudioToTab/Playback/TabPlayer.swift', 'utf8');
 if (!playerSource.includes('prepareGeneration')) fail('TabPlayer has no stale-render guard');
+if (!playerSource.includes('try? session.setCategory(.playback') || !playerSource.includes('engine.stop()')) {
+  fail('TabPlayer does not recover its engine after the tuner releases the session');
+}
 if (!playerSource.includes('generation == prepareGeneration')) {
   fail('TabPlayer can commit audio from an older prepare');
 }
@@ -1037,28 +1172,230 @@ if (!resultSource.includes('model.prepareTab()')) {
   fail('the result view does not prepare through the model');
 }
 
-// ------------------------------------------------------ no link import path
+// ------------------------------------------------------------- link import
 
-// The direct-URL row was removed on purpose: a field that fails on nearly every real
-// song link undercuts the app. This keeps it from drifting back in as dead code.
+// A direct-URL field was removed once because it failed on most real song links.
+// The replacement is a sheet that accepts direct HTTPS audio, pages that expose
+// an audio file, and an optional resolver for YouTube-style links. Keep the
+// resolver and the failure paths explicit rather than pretending every URL works.
 const homeSource = readFileSync('AudioToTab/Views/HomeView.swift', 'utf8');
-if (existsSync('AudioToTab/Audio/AudioLinkImporter.swift')) {
-  fail('AudioLinkImporter.swift is back in the tree');
+const linkImporterSource = readFileSync('AudioToTab/Audio/AudioLinkImporter.swift', 'utf8');
+const linkViewSource = readFileSync('AudioToTab/Views/ImportLinkView.swift', 'utf8');
+if (!modelSource.includes('func importLink(')) {
+  fail('AppModel does not expose the link import path');
 }
-for (const [label, source] of [['AppModel', modelSource], ['HomeView', homeSource]]) {
-  if (/AudioLink|importLink/.test(source)) {
-    fail(`${label} still references the removed link import`);
+if (!homeSource.includes('ImportLinkView')) {
+  fail('HomeView does not open the link import sheet');
+}
+for (const needle of [
+  'AudioLinkResolverURL',
+  'youtubeNeedsResolver',
+  'audioCandidates',
+  'maximumDownloadBytes',
+  'AudioAcquirer.acquire',
+  'AudioDownloadProgressReporter',
+  'URLSessionDownloadDelegate',
+  'enum AudioImportURL',
+  'enum Route: Equatable',
+  'static func route(for url: URL)',
+]) {
+  if (!linkImporterSource.includes(needle)) {
+    fail(`AudioLinkImporter is missing ${needle}`);
   }
 }
-if (homeSource.includes('TextField(')) {
-  fail('the home screen still has a URL field');
+if (!homeSource.includes('ImportLinkView')) {
+  fail('the home screen has no link import entry point');
+}
+for (const needle of ['stage.progress', 'stage?.detail', 'model.cancelWork()']) {
+  if (!homeSource.includes(needle)) {
+    fail(`the working card does not show download progress or cancel: ${needle}`);
+  }
+}
+if (!linkViewSource.includes('AudioLinkImporter.parse')) {
+  fail('the link sheet does not validate the pasted URL');
+}
+const audioLinkTestSource = readFileSync('Tests/AudioLinkTests.swift', 'utf8');
+if (!audioLinkTestSource.includes('importCommandParsing()')
+  || !audioLinkTestSource.includes('urlVersusInboxOrder()')) {
+  fail('AudioLinkTests does not cover the Shortcuts import URL and the URL/inbox order');
+}
+if (!linkImporterSource.includes(`static let normalScheme = "${APP_SCHEME}"`)) {
+  fail('AudioImportURL.normalScheme does not match the app scheme');
+}
+if (!linkImporterSource.includes(`static let sideloadScheme = "${SIDELOAD_SCHEME}"`)) {
+  fail('AudioImportURL.sideloadScheme does not match the Sideload scheme');
+}
+const buildWorkflowSource = readFileSync('.github/workflows/ios-build.yml', 'utf8');
+if (!buildWorkflowSource.includes('CFBundleURLTypes:0:CFBundleURLSchemes:0')
+  || !buildWorkflowSource.includes('"audiototabsideload"')) {
+  fail('CI does not verify the built Sideload app registers audiototabsideload');
+}
+const openURLIndex = appEntrySource.indexOf('.onOpenURL');
+if (openURLIndex < 0 || !appEntrySource.includes('model.openExternalURL(url)')) {
+  fail('the app does not hand an incoming import URL to the model');
+}
+if (!appEntrySource.includes('model.scenePhaseChanged(activationPhase)')) {
+  fail('the app root does not report scene phases to the coordinator');
+}
+if (!modelSource.includes('switch AudioImportURL.route(for: url)')
+  || !modelSource.includes('case .link(let link):')
+  || !modelSource.includes('importLink(link)')) {
+  fail('the app does not route a custom import URL into the link importer');
+}
+if (!linkImporterSource.includes('case shareRequest')
+  || !linkImporterSource.includes('static let shareHost = "share"')
+  || !modelSource.includes('case .shareRequest:')) {
+  fail('the share callback is not routed separately from an import command');
+}
+// URL priority is state, not a launch-time race. The fallback runs straight
+// from the activation decision, and a URL that arrives later must withdraw the
+// import the fallback already started instead of losing to the older share.
+const activationSource = readFileSync('AudioToTab/App/ExternalImportActivation.swift', 'utf8');
+if (appEntrySource.includes('Task.yield()')) {
+  fail('the inbox fallback still waits a run-loop turn for the URL');
+}
+for (const needle of [
+  'struct ExternalImportCoordinator',
+  'enum Work: Equatable',
+  'case failureCard',
+  'enum InboxItem: Equatable',
+  'enum Step: Equatable',
+  'case importInbox(InboxItem)',
+  'case stopInboxImport',
+  'mutating func scenePhase(',
+  'guard work == .idle, !isClaimed else { return [] }',
+  'mutating func shareRequest(',
+  'mutating func importURL(',
+]) {
+  if (!activationSource.includes(needle)) {
+    fail(`the URL/inbox priority state is missing ${needle}`);
+  }
+}
+// The coordinator must restore a claimed share before it can return the stop
+// step, because the stopped import deletes its temporary copy as it unwinds.
+const coordinatorImportURLIndex = activationSource.indexOf('mutating func importURL(');
+const coordinatorRestoreIndex = activationSource.indexOf('restoreInbox(item)', coordinatorImportURLIndex);
+const coordinatorStopIndex = activationSource.indexOf('return [.stopInboxImport', coordinatorImportURLIndex);
+if (coordinatorImportURLIndex < 0 || coordinatorRestoreIndex < 0 || coordinatorStopIndex < 0
+  || coordinatorRestoreIndex > coordinatorStopIndex) {
+  fail('the coordinator stops the inbox import before restoring the share');
+}
+if (!modelSource.includes('externalImport = ExternalImportCoordinator(')
+  || !modelSource.includes('externalImport.scenePhase(phase, whileImporting: currentImportWork)')
+  || !modelSource.includes('externalImport.importURL(whileImporting: currentImportWork)')
+  || !modelSource.includes('case .stopInboxImport:')
+  || !modelSource.includes('externalImport.importEnded()')) {
+  fail('AppModel does not run the URL/inbox coordinator steps in order');
+}
+// A URL that replaces the inbox import keeps links already queued behind it;
+// only the user's Cancel discards them.
+if (!/case \.stopInboxImport:[\s\S]{0,90}?cancelInboxImport\(\)/.test(modelSource)
+  || !/func cancelInboxImport\(\)[\s\S]{0,200}?cancelImport\(clearingQueuedLinks: false\)/.test(modelSource)
+  || !/func cancelWork\(\)[\s\S]{0,90}?cancelImport\(clearingQueuedLinks: true\)/.test(modelSource)) {
+  fail('replacing an inbox import discards links that were waiting behind it');
+}
+if (!modelSource.includes('if case .failed = phase { return .failureCard }')
+  || !activationSource.includes('case failureCard')) {
+  fail('the inbox fallback can replace an unread failure card');
+}
+if (!/catch is CancellationError \{[\s\S]{0,300}?generation == importGeneration/.test(modelSource)) {
+  fail('a cancelled import can clear the error card of the URL that replaced it');
+}
+if (!modelSource.includes('// A link that arrived while the tab was opening waited for it.')) {
+  fail('a link queued while a saved tab opens never starts');
+}
+const restoresFiles = modelSource.includes('try? ShareInbox.deliver(url)) != nil');
+const restoresLinks = modelSource.includes('try? ShareInbox.deliver(link: url)) != nil');
+if (!restoresFiles || !restoresLinks) {
+  fail('the coordinator cannot write a claimed share back to the inbox');
+}
+if (!modelSource.includes('if case .failed = phase { return }')
+  || !/func dismissError\(\)[\s\S]{0,400}?startQueuedLink\(\)/.test(modelSource)) {
+  fail('a queued link overwrites the failure card of the previous import');
+}
+// A link that arrives during another import waits for it instead of being
+// dropped, and the import that ends starts it.
+if (!modelSource.includes('private var queuedLinks: [URL] = []')
+  || !modelSource.includes('queuedLinks.append(url)')
+  || !/func endImport\(generation: Int\)[\s\S]{0,600}?startQueuedLink\(\)/.test(modelSource)
+  || !/func startQueuedLink\(\)[\s\S]{0,600}?importLink\(link\)/.test(modelSource)) {
+  fail('a link that arrives during another import is dropped instead of queued');
+}
+
+// The Sideload extractor has to stay testable without the package. The runner
+// boundary is what lets CI exercise cancellation and cleanup with a fake.
+const extractorSource = readFileSync('AudioToTab/Audio/YouTubeExtractor.swift', 'utf8');
+for (const needle of [
+  'protocol YouTubeRunning: Sendable',
+  'struct YTDLPRunner: YouTubeRunning',
+  'runner: any YouTubeRunning',
+  'temporaryDirectory: URL = FileManager.default.temporaryDirectory',
+  'cancelRunnerJob(jobID, runner: runner)',
+  'progressUpdate(from: line)',
+]) {
+  if (!extractorSource.includes(needle)) {
+    fail(`YouTubeExtractor does not expose the injected runner boundary: ${needle}`);
+  }
+}
+const ytdlpStubSource = readFileSync('Tests/Stubs/YTDLP.swift', 'utf8');
+for (const needle of [
+  'public final class YTDLP',
+  'public static let shared',
+  'public struct Output',
+  'public let code: Int32',
+  'public func run(',
+  'public func cancel(id: String)',
+]) {
+  if (!ytdlpStubSource.includes(needle)) {
+    fail(`the checked-in YTDLP stub is missing ${needle}`);
+  }
+}
+const extractorTestSource = readFileSync('Tests/YouTubeExtractorTests.swift', 'utf8');
+for (const needle of [
+  'final class FakeRunner: YouTubeRunning',
+  'task.cancel()',
+  'catch is CancellationError',
+  'code: 130',
+  'FileManager.default.fileExists(atPath: folder.path)',
+  'progressReporting()',
+  'AudioDownloadProgressReporter',
+]) {
+  if (!extractorTestSource.includes(needle)) {
+    fail(`YouTubeExtractorTests is missing ${needle}`);
+  }
+}
+const extractorCheckSource = readFileSync('tools/check-youtube-extractor.sh', 'utf8');
+for (const needle of [
+  '-swift-version 5 -typecheck -D SIDELOAD',
+  'Tests/Stubs/YTDLP.swift',
+  'Tests/YouTubeExtractorTests.swift',
+  'libYTDLP.dylib',
+]) {
+  if (!extractorCheckSource.includes(needle)) {
+    fail(`the macOS extractor check is missing ${needle}`);
+  }
+}
+if (!readFileSync('.github/workflows/ios-build.yml', 'utf8')
+  .includes('bash tools/check-youtube-extractor.sh')) {
+  fail('CI does not run the macOS extractor typecheck and fake-runner tests');
+}
+for (const needle of [
+  'NSExtensionActivationSupportsWebURLWithMaxCount',
+  'NSExtensionActivationSupportsWebPageWithMaxCount',
+]) {
+  if (!readFileSync('Config/AudioToTabShare-Info.plist', 'utf8').includes(needle)) {
+    fail(`the share extension does not accept ${needle}`);
+  }
 }
 
 // ---------------------------------------------------------------- recorder
 
 const recorderSource = readFileSync('AudioToTab/Audio/Recorder.swift', 'utf8');
-for (const needle of ['AVAudioRecorder', 'kAudioFormatMPEG4AAC', 'AVAudioApplication.requestRecordPermission']) {
+for (const needle of ['AVAudioRecorder', 'kAudioFormatMPEG4AAC']) {
   if (!recorderSource.includes(needle)) fail(`Recorder never uses ${needle}`);
+}
+if (!recorderSource.includes('MicrophonePermission.request()')) {
+  fail('Recorder does not use the shared microphone permission request');
 }
 if (!modelSource.includes('let recorder = Recorder()')) {
   fail('AppModel has no recorder');
@@ -1091,18 +1428,153 @@ for (const [label, path] of [
   ['community detail', 'AudioToTab/Views/CommunityTabDetailView.swift'],
   ['community upload', 'AudioToTab/Views/CommunityUploadView.swift'],
   ['community setup', 'docs/COMMUNITY.md'],
+  ['free community setup', 'docs/FREE-COMMUNITY.md'],
+  ['free community service', 'AudioToTab/Community/SupabaseCommunityService.swift'],
+  ['free build entitlements', 'Config/AudioToTab-Sideload.entitlements'],
+  ['link importer', 'AudioToTab/Audio/AudioLinkImporter.swift'],
+  ['URL/inbox activation', 'AudioToTab/App/ExternalImportActivation.swift'],
+  ['link import sheet', 'AudioToTab/Views/ImportLinkView.swift'],
+  ['link import test', 'Tests/AudioLinkTests.swift'],
+  ['link import docs', 'docs/AUDIO-LINKS.md'],
+  ['YTDLP compile stub', 'Tests/Stubs/YTDLP.swift'],
+  ['YouTube extractor contract test', 'Tests/YouTubeExtractorTests.swift'],
+  ['YouTube extractor check script', 'tools/check-youtube-extractor.sh'],
+  ['community migration', 'supabase/migrations/20261206232500_create_community_tabs.sql'],
+  ['community transpose migration', 'supabase/migrations/20261206235500_tighten_community_transpose.sql'],
   ['community test', 'Tests/CommunitySubmissionTests.swift'],
+  ['Supabase client test', 'Tests/SupabaseCommunityTests.swift'],
+  ['community rate limit migration', 'supabase/migrations/20261207000000_rate_limit_community_uploads.sql'],
 ]) {
   if (!existsSync(path)) fail(`${label} is missing: ${path}`);
 }
 if (!communityServiceSource.includes(`static let containerIdentifier = "${CLOUD_CONTAINER}"`)) {
   fail('CommunityService container does not match the iCloud entitlement');
 }
+const supabaseServiceSource = readFileSync('AudioToTab/Community/SupabaseCommunityService.swift', 'utf8');
+for (const needle of [
+  'rest/v1/community_tabs',
+  'SupabasePublishableKey',
+  'setValue(key, forHTTPHeaderField: "apikey")',
+  'return=representation',
+  'static func pageQuery(after cursor: CommunityFeedCursor?)',
+  'CommunityLimits.characterCount',
+  '(0...CommunityLimits.maximumTranspose).contains(transpose)',
+]) {
+  if (!supabaseServiceSource.includes(needle)) {
+    fail(`SupabaseCommunityService is missing ${needle}`);
+  }
+}
+for (const needle of ['case rateLimited', 'Too many tabs were shared recently.']) {
+  if (!communitySource.includes(needle)) {
+    fail(`CommunityError is missing ${needle}`);
+  }
+}
+if (!supabaseServiceSource.includes('throw CommunityError.rateLimited')) {
+  fail('SupabaseCommunityService does not map a 429 upload to rateLimited');
+}
+const supabaseCommunityTestsSource = readFileSync('Tests/SupabaseCommunityTests.swift', 'utf8');
+for (const needle of ['(429, Data())', 'a rate-limited upload should map to rateLimited']) {
+  if (!supabaseCommunityTestsSource.includes(needle)) {
+    fail(`SupabaseCommunityTests is missing ${needle}`);
+  }
+}
+for (const path of [
+  'supabase/migrations/20261206232500_create_community_tabs.sql',
+  'supabase/migrations/20261206235500_tighten_community_transpose.sql',
+]) {
+  const migration = readFileSync(path, 'utf8');
+  if (migration.includes('transpose between -12 and 12')) {
+    fail(`${path} still allows negative transpose values`);
+  }
+  if (!migration.includes('transpose between 0 and 12')) {
+    fail(`${path} does not enforce the app's 0...12 transpose range`);
+  }
+}
+// ---------------------------------------------------------------- upload throttle
+
+const rateLimitMigrationPath = 'supabase/migrations/20261207000000_rate_limit_community_uploads.sql';
+const rateLimitMigration = readFileSync(rateLimitMigrationPath, 'utf8');
+for (const needle of [
+  'create table if not exists private.community_upload_attempts',
+  'create or replace function private.enforce_community_upload_limit()',
+  'security definer',
+  'pg_advisory_xact_lock',
+  'cf-connecting-ip',
+  'x-forwarded-for',
+  "raise sqlstate 'PGRST'",
+  "'status', 429",
+  'max_per_ip_window',
+  "'code', '429'",
+  "'Retry-After', '600'",
+  'max_per_ip_day',
+  'max_global_hour',
+  'before insert on public.community_tabs',
+  'for each row',
+]) {
+  if (!rateLimitMigration.includes(needle)) {
+    fail(`the community upload throttle is missing ${needle}`);
+  }
+}
+if (supabaseServiceSource.includes('service_role')
+  || supabaseServiceSource.includes('sb_secret_')
+  || supabaseServiceSource.includes('SUPABASE_SERVICE_ROLE_KEY')) {
+  fail('the free Supabase client contains a server-side secret');
+}
+for (const configPath of [
+  'Config/AudioToTab-Info.plist',
+  'Config/AudioToTab-Sideload-Info.plist',
+  'project.yml',
+]) {
+  const configSource = readFileSync(configPath, 'utf8');
+  if (configSource.includes('sb_secret_')
+    || configSource.includes('service_role')
+    || configSource.includes('SUPABASE_SERVICE_ROLE_KEY')) {
+    fail(`${configPath} contains a server-side secret`);
+  }
+  if (!configSource.includes('sb_publishable_')) {
+    fail(`${configPath} is missing the public publishable key`);
+  }
+}
+const freeCommunityDocsSource = readFileSync('docs/FREE-COMMUNITY.md', 'utf8');
+if (!freeCommunityDocsSource.includes('Upload rate limit')
+  || !freeCommunityDocsSource.includes(rateLimitMigrationPath)) {
+  fail('FREE-COMMUNITY.md does not document the upload rate limit');
+}
+if (supabaseServiceSource.includes('Authorization')) {
+  fail('SupabaseCommunityService sends a publishable key as a Bearer token');
+}
+const appInfoPlistSource = readFileSync('Config/AudioToTab-Info.plist', 'utf8');
+if (!appInfoPlistSource.includes('<key>SupabaseURL</key>')
+  || !appInfoPlistSource.includes('<key>SupabasePublishableKey</key>')) {
+  fail('the app Info.plist does not configure the Supabase publishable key');
+}
+if (!projectYML.includes('SupabasePublishableKey:')) {
+  fail('project.yml does not configure the Supabase publishable key');
+}
+const plistSupabaseURL = appInfoPlistSource.match(/<key>SupabaseURL<\/key>\s*<string>([^<]*)<\/string>/)?.[1]?.trim();
+const plistSupabaseKey = appInfoPlistSource.match(/<key>SupabasePublishableKey<\/key>\s*<string>([^<]*)<\/string>/)?.[1]?.trim();
+const ymlSupabaseURL = projectYML.match(/SupabaseURL:\s*"([^"]*)"/)?.[1]?.trim();
+const ymlSupabaseKey = projectYML.match(/SupabasePublishableKey:\s*"([^"]*)"/)?.[1]?.trim();
+if (!plistSupabaseURL || !plistSupabaseKey || !ymlSupabaseURL || !ymlSupabaseKey) {
+  fail('Supabase URL or publishable key is empty in an app configuration');
+}
+if (plistSupabaseURL !== ymlSupabaseURL || plistSupabaseKey !== ymlSupabaseKey) {
+  fail('Info.plist and project.yml have different Supabase configuration');
+}
+const sideloadEntitlements = readFileSync('Config/AudioToTab-Sideload.entitlements', 'utf8');
+if (sideloadEntitlements.includes('com.apple.developer.icloud')
+  || sideloadEntitlements.includes('com.apple.security.application-groups')) {
+  fail('the free build still carries paid iCloud or App Group entitlements');
+}
+if (!readFileSync('.github/workflows/ios-build.yml', 'utf8')
+  .includes('-target AudioToTabSideload')) {
+  fail('CI does not build the free AudioToTabSideload target');
+}
 for (const needle of [
   'publicCloudDatabase',
   'recordType = "CommunityTab"',
   'database.records(',
-  'continuingMatchFrom: token.cursor',
+  'continuingMatchFrom: cursor',
   'database.save(record)',
   'accountStatus()',
   'record["tabText"]',
@@ -1192,19 +1664,323 @@ if (!appPrivacySource.includes('NSPrivacyCollectedDataTypeOtherUserContent')) {
 if (!/NSPrivacyCollectedDataTypeLinked<\/key>\s*<true\/>/.test(appPrivacySource)) {
   fail('the privacy manifest does not mark public content as linked');
 }
-if (!readFileSync('.github/workflows/ios-build.yml', 'utf8')
-  .includes('Tests/CommunitySubmissionTests.swift')) {
+const workflowSourceForCommunity = readFileSync('.github/workflows/ios-build.yml', 'utf8');
+if (!workflowSourceForCommunity.includes('Tests/CommunitySubmissionTests.swift')) {
   fail('CI does not compile the community validation tests');
+}
+if (!workflowSourceForCommunity.includes('Tests/SupabaseCommunityTests.swift')) {
+  fail('CI does not compile the Supabase client contract test');
+}
+if (!workflowSourceForCommunity.includes('Tests/AudioLinkTests.swift')) {
+  fail('CI does not compile the audio link contract test');
+}
+if (!workflowSourceForCommunity.includes('AudioToTab/App/ExternalImportActivation.swift')) {
+  fail('CI does not compile the URL/inbox activation state for the audio link test');
+}
+for (const needle of [
+  'Verify SIDELOAD bundle',
+  'SupabasePublishableKey',
+  'AudioToTab-Sideload.entitlements',
+]) {
+  if (!workflowSourceForCommunity.includes(needle)) {
+    fail(`CI does not verify the SIDELOAD bundle: ${needle}`);
+  }
+}
+if (!readFileSync('.github/workflows/ios-build.yml', 'utf8')
+  .includes('-target AudioToTabSideload')) {
+  fail('CI does not compile the free SIDELOAD build');
 }
 
 // Without the usage description the first record attempt kills the app on iOS.
 const pbxprojText = readFileSync('AudioToTab.xcodeproj/project.pbxproj', 'utf8');
 const micKeys = [...pbxprojText.matchAll(/INFOPLIST_KEY_NSMicrophoneUsageDescription/g)].length;
-if (micKeys !== 2) {
-  fail(`NSMicrophoneUsageDescription appears in ${micKeys} build configurations, expected 2 (Debug and Release)`);
+if (micKeys !== 4) {
+  fail(`NSMicrophoneUsageDescription appears in ${micKeys} build configurations, expected 4 (two targets, Debug and Release)`);
 }
 if (!readFileSync('project.yml', 'utf8').includes('INFOPLIST_KEY_NSMicrophoneUsageDescription')) {
   fail('project.yml has no microphone usage description');
+}
+
+// -------------------------------------------------------------------- tuner
+
+for (const path of [
+  'AudioToTab/Tuner/PitchDetector.swift',
+  'AudioToTab/Tuner/GuitarTuner.swift',
+  'AudioToTab/Tuner/ReferenceTone.swift',
+  'AudioToTab/Tuner/ReferenceTonePlayer.swift',
+  'AudioToTab/Views/TunerView.swift',
+  'AudioToTab/Audio/MicrophonePermission.swift',
+  'Tests/PitchDetectorTests.swift',
+  'docs/TUNER.md',
+]) {
+  if (!existsSync(path)) fail(`tuner file is missing: ${path}`);
+}
+
+const pitchDetectorSource = readFileSync('AudioToTab/Tuner/PitchDetector.swift', 'utf8');
+const guitarTunerSource = readFileSync('AudioToTab/Tuner/GuitarTuner.swift', 'utf8');
+const referenceToneSource = readFileSync('AudioToTab/Tuner/ReferenceTonePlayer.swift', 'utf8');
+const referenceToneMathSource = readFileSync('AudioToTab/Tuner/ReferenceTone.swift', 'utf8');
+const tunerViewSource = readFileSync('AudioToTab/Views/TunerView.swift', 'utf8');
+const tunerTestSource = readFileSync('Tests/PitchDetectorTests.swift', 'utf8');
+const recorderInputSource = readFileSync('AudioToTab/Audio/Recorder.swift', 'utf8');
+
+for (const needle of [
+  'static let standard',
+  'static let dropD',
+  'static let halfStepDown',
+  'enum GuitarTuningPreset',
+  'case dropD',
+  'case halfStepDown',
+  'func string(number:',
+  'GuitarString(number: 6',
+  'GuitarString(number: 1',
+  'static func cents(',
+  'static func closestString(',
+  'static func note(',
+  'static func signalLevel(',
+  'static func detect(',
+  'minimumSupportedFrequency = 55',
+  'maximumSupportedFrequency = 400',
+  'let confidence: Double',
+  'static let minimumConfidence = 0.65',
+  'static func confidence(fromNormalizedDifference',
+  'enum HarmonicGuard',
+  'struct AutoTargetLock',
+  'enum TunerTargetResolver',
+  'struct TunerTargetState',
+  'func referenceString(in strings:',
+  'func cents(for reading: TunerReading?',
+  'discardChallenger',
+  'minimumFrequency: Double = PitchDetector.minimumSupportedFrequency',
+  'maximumFrequency: Double = PitchDetector.maximumSupportedFrequency',
+  'struct TuningPitch',
+  'struct CustomTuning',
+  'enum TuningSelection',
+  'struct TuningLibrary',
+  'static let supportedPitches',
+  'struct TunerContext',
+  'enum TunerTarget',
+  'maximumDetectionFrequency',
+]) {
+  if (!pitchDetectorSource.includes(needle)) {
+    fail(`the tuner pitch detector is missing ${needle}`);
+  }
+}
+for (const needle of [
+  'AVAudioEngine()',
+  'installTap(onBus: 0',
+  'MicrophonePermission.request()',
+  'mode: .measurement',
+  'Task.detached',
+  'generation',
+  'analysisInFlight',
+  'var tuning: TuningSelection',
+  'let isStandardOnly: Bool',
+  'var tabCapo: Int',
+  'func setCapo(',
+  'func selectTuning(',
+  'func saveCustomTuning(',
+  'func deleteCustomTuning(',
+  'customTunings',
+  'TunerTarget.strings',
+  'detectionMaximumFrequency',
+  'selectedString',
+  'var referenceString: GuitarString?',
+  'private var targetState = TunerTargetState()',
+  'targetState.observe(frequency:',
+  'targetState.discardChallenger',
+  'confidence: result.confidence',
+  'interruptionNotification',
+  'routeChangeNotification',
+  'AVAudioEngineConfigurationChange',
+  'mediaServicesWereResetNotification',
+  'mediaServicesWereLostNotification',
+  'scheduleRestart',
+  'recoverFromAudioChange',
+]) {
+  if (!guitarTunerSource.includes(needle)) {
+    fail(`the tuner engine is missing ${needle}`);
+  }
+}
+for (const needle of [
+  'targetState.target(in: strings)',
+  'targetState.referenceString(in: strings)',
+  'targetState.cents(for: reading, in: strings)',
+]) {
+  if (!guitarTunerSource.includes(needle)) {
+    fail(`the tuner gauge/reference does not read the pure target state: ${needle}`);
+  }
+}
+if ((guitarTunerSource.match(/targetState\.resetAuto\(\)/g) ?? []).length < 4) {
+  fail('the Auto target lock is not reset by selection, invalidation, start and stop');
+}
+for (const needle of [
+  'AVAudioPlayerNode',
+  'setCategory(.playback',
+  'scheduleBuffer',
+  'completionCallbackType: .dataPlayedBack',
+  'ReferenceTone.samples',
+  'func stop()',
+]) {
+  if (!referenceToneSource.includes(needle)) {
+    fail(`the reference tone player is missing ${needle}`);
+  }
+}
+for (const needle of [
+  'static let duration',
+  'static func samples(',
+  'harmonics',
+]) {
+  if (!referenceToneMathSource.includes(needle)) {
+    fail(`the reference tone math is missing ${needle}`);
+  }
+}
+for (const needle of [
+  'GuitarTuningPreset.allCases',
+  'tuner.selectTuning',
+  'tuner.strings',
+  'tuner.title',
+  'Tune at capo',
+  'customTunings',
+  'New custom tuning',
+  'CustomTuningEditor',
+  'Menu {',
+  'Tune up',
+  'Tune down',
+  'In tune',
+  'tuner.stop()',
+  'privacyNote',
+  'ProgressView(value: tuner.level)',
+  'signalMeter',
+  'signalLabel',
+  'referenceControl',
+  'referenceTone.play',
+  'referenceString',
+  'tuner.referenceString',
+  'referenceSession',
+  'stopReference',
+  'restartTuner(after:',
+  'retryTuner',
+  'tuner.stop()',
+  'isStandardOnly',
+  'Tune open strings',
+  'Remove capo from this tab',
+]) {
+  if (!tunerViewSource.includes(needle)) {
+    fail(`the tuner screen is missing ${needle}`);
+  }
+}
+for (const needle of [
+  'GuitarTuningPreset.dropD',
+  'GuitarTuningPreset.halfStepDown',
+  'halfStepDown.notesLine',
+  'string(number: 6)',
+  'ReferenceTone.samples',
+  'Drop C',
+  'Drop B',
+  'TuningLibrary',
+  'TuningPitch.supportedPitches',
+  'TunerTarget',
+  'capo 2',
+  'E5',
+  'PitchDetector.minimumConfidence',
+  'HarmonicGuard.correctedFrequency',
+  'AutoTargetLock',
+  'TunerTargetResolver',
+  'TunerTargetState',
+  'referenceString(in:',
+  'cents(for:',
+  'dominantSecond',
+  'discardChallenger',
+]) {
+  if (!tunerTestSource.includes(needle)) {
+    fail(`the tuner tests are missing ${needle}`);
+  }
+}
+if (!homeSource.includes('tunerCard') || !homeSource.includes('TunerView()')) {
+  fail('the home screen has no tuner entry point');
+}
+if (!homeSource.includes('isTuning')) {
+  fail('the home screen cannot present the tuner');
+}
+if (!resultSource.includes('Tune this tab')
+  || !resultSource.includes('TunerView(context: .tab(capo: document.capo))')) {
+  fail('the result screen has no capo-aware tune-this-tab action');
+}
+if (!pitchDetectorSource.includes('static let maximumCapo = 12')
+  || !tabDocumentSource.includes('static let maximumCapo = 12')) {
+  fail('the tuner and tab capo limits have drifted apart');
+}
+if (!recorderInputSource.includes('MicrophonePermission.request()')) {
+  fail('recording does not use the shared microphone permission request');
+}
+if (recorderInputSource.includes('private static func requestAccess')) {
+  fail('recording still has a second microphone permission implementation');
+}
+if (!readFileSync('project.yml', 'utf8').includes('tune your guitar')
+  || !readFileSync('AudioToTab.xcodeproj/project.pbxproj', 'utf8').includes('tune your guitar')) {
+  fail('the microphone usage description does not mention tuning');
+}
+if (!tunerTestSource.includes('PitchDetector.detect')
+  || !tunerTestSource.includes('GuitarTuning.closestString')) {
+  fail('the tuner test does not exercise detection and string matching');
+}
+for (const needle of [
+  'targetState.observe(frequency:',
+  'targetState.cents(for:',
+  'targetState.referenceString(in:',
+  'targetState.select(',
+]) {
+  if (!tunerTestSource.includes(needle)) {
+    fail(`the tuner test does not prove the resolved target drives the gauge and reference: ${needle}`);
+  }
+}
+if (!readFileSync('.github/workflows/ios-build.yml', 'utf8')
+  .includes('Tests/PitchDetectorTests.swift')) {
+  fail('CI does not compile the tuner pitch-detection test');
+}
+if (!readFileSync('docs/TUNER.md', 'utf8').includes('YIN')
+  || !readFileSync('docs/TUNER.md', 'utf8').includes('Reference tone')
+  || !readFileSync('README.md', 'utf8').includes('docs/TUNER.md')) {
+  fail('the tuner documentation is not linked from the README');
+}
+if (!readFileSync('docs/TUNER.md', 'utf8').includes('Tune this tab')
+  || !deviceSmoke.includes('U1–U12')
+  || !deviceSmoke.includes('Remove capo from this tab')) {
+  fail('the result capo-tuner path is not documented in the tuner/device notes');
+}
+if (!readFileSync('docs/TUNER.md', 'utf8').includes('YIN reports confidence')
+  || !readFileSync('docs/TUNER.md', 'utf8').includes('Auto target')) {
+  fail('the YIN confidence, octave guard and Auto target lock are not documented');
+}
+
+// ------------------------------------------- sideload IPA + auto-update path
+
+for (const path of [
+  'docs/UPDATES.md',
+  'tools/appcast.mjs',
+  '.github/workflows/sideload-ipa.yml',
+]) {
+  if (!existsSync(path)) fail(`the sideload update path is missing ${path}`);
+}
+if (!readFileSync('README.md', 'utf8').includes('docs/UPDATES.md')) {
+  fail('the README does not link the sideload update guide');
+}
+const sideloadWorkflow = readFileSync('.github/workflows/sideload-ipa.yml', 'utf8');
+for (const needle of [
+  'AudioToTabSideload',
+  'sideload-latest',
+  'appcast.json',
+  'bun tools/appcast.mjs',
+  'CODE_SIGNING_ALLOWED=NO',
+  'CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"',
+]) {
+  if (!sideloadWorkflow.includes(needle)) {
+    fail(`the sideload IPA workflow is missing ${needle}`);
+  }
+}
+if (!readFileSync('tools/appcast.mjs', 'utf8').includes('minOSVersion')) {
+  fail('the appcast generator does not emit a SideStore version entry');
 }
 
 // ------------------------------------------------------------------ library
@@ -1386,11 +2162,26 @@ const identifyBody = bodyOf(modelSource, 'identifySong');
 if (!identifyBody.includes('SongRecognitionService.identify(audioURL: audioURL)')) {
   fail('a saved tab is never identified');
 }
-if (!identifyBody.includes('lookup.cancel()')) {
+const beginRecognitionBody = bodyOf(modelSource, 'beginRecognition');
+if (!beginRecognitionBody.includes('lookup.cancel()')) {
   fail('the identification deadline never abandons a slow lookup');
 }
-if (!identifyBody.includes('isIdentifyingSong = true')) {
+if (!beginRecognitionBody.includes('isIdentifyingSong = true')) {
   fail('the song card is never told that identification is running');
+}
+const identifySavedBody = bodyOf(modelSource, 'identifySavedSong');
+if (!identifySavedBody.includes('library.load(id)')
+  || !identifySavedBody.includes('SongRecognitionService.identify(audioURL: loaded.audioURL)')) {
+  fail('an existing saved tab is never identified from its stored audio');
+}
+if (!modelSource.includes('var canIdentifySavedSong')
+  || !modelSource.includes('songMetadata.source == .filename')
+  || !modelSource.includes('!songMetadata.isUserEdited')
+  || !modelSource.includes('!isSavingRecognition')) {
+  fail('the identify action is not limited to an unedited filename title');
+}
+if (!modelSource.includes('recognitionLookup?.cancel()')) {
+  fail('a superseded recognition lookup is never cancelled');
 }
 if (!songDetailsSource.includes('Identifying song…')) {
   fail('the song card does not show the identifying state');
@@ -1401,6 +2192,12 @@ if (!modelSource.includes('guard savedTabID == id') || !modelSource.includes('!c
 const applyRecognitionBody = bodyOf(modelSource, 'applyRecognition');
 if (!applyRecognitionBody.includes('library.updateSong(')) {
   fail('a finished match is never written into the saved record');
+}
+if (!applyRecognitionBody.includes('generation == recognitionGeneration')) {
+  fail('a stale identification can settle a newer tab');
+}
+if (!applyRecognitionBody.includes('libraryRevision += 1')) {
+  fail('a match can be replaced by a Recent listing already in flight');
 }
 const applyRecordBody = bodyOf(modelSource, 'applySongRecord');
 if (!applyRecordBody.includes('recentTabs[index] = SavedTabSummary(')) {
@@ -1446,6 +2243,14 @@ if (!resultSource.includes('SongDetailsEditor(song:')) {
 if (!resultSource.includes('model.canEditSongDetails')) {
   fail('the edit pencil is shown without a saved record to update');
 }
+if (!songDetailsSource.includes('let onIdentify: (() -> Void)?')
+  || !songDetailsSource.includes('Label("Identify with Shazam"')) {
+  fail('the song card cannot start recognition for an existing tab');
+}
+if (!resultSource.includes('model.canIdentifySavedSong')
+  || !resultSource.includes('onIdentify:')) {
+  fail('the identify action is not wired to an eligible saved tab');
+}
 if (!songDetailsSource.includes('} header: {')) {
   fail('the song editor has no header for its fields section');
 }
@@ -1471,6 +2276,13 @@ if (!readmeSource.includes('schemaVersion: 3')) {
 }
 if (!readmeSource.includes('docs/SONG-RECOGNITION.md')) {
   fail('README does not link the song recognition notes');
+}
+if (!readmeSource.includes('Identify with Shazam')) {
+  fail('README does not document naming an existing saved tab');
+}
+const recognitionDocSource = readFileSync('docs/SONG-RECOGNITION.md', 'utf8');
+if (!recognitionDocSource.includes('Identify with Shazam')) {
+  fail('the song recognition notes do not document naming an existing saved tab');
 }
 
 // ------------------------------------------------------------------- swift
@@ -1551,6 +2363,11 @@ let totalLines = 0;
 
 for (const path of swiftFiles) {
   const source = readFileSync(path, 'utf8');
+  if (source.includes('sb_secret_')
+    || source.includes('service_role')
+    || source.includes('SUPABASE_SERVICE_ROLE_KEY')) {
+    fail(`${path}: contains a server-side secret`);
+  }
   const clean = strip(source);
   totalLines += clean.split('\n').length;
   const stack = [];

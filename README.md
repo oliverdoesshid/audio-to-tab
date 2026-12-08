@@ -21,9 +21,36 @@ microphone or song.mp3  ──▶  AAC/m4a or file, decoded to 22.05 kHz mono
   else on the entry screen: meter, timer, then *Stop and transcribe*. The clip is
   written as AAC/m4a and takes exactly the same decode → model → tab path as an
   imported file.
-- **Import a track** you already have: pick it from the file picker, or share it straight
-  in from another app (the share sheet entry is documented below). The app decodes it to
-  22.05 kHz mono locally.
+- **Tunes your guitar.** The **Tune your guitar** card opens a live tuner with
+  three built-in presets and custom six-note tunings, including Drop C and Drop B.
+  A menu in the tuner header switches them in place, reusing the same six-string
+  readout, automatic detection, optional manual selection, chromatic
+  note/frequency readout, level meter and ±5-cent gauge. YIN reports confidence
+  and rejects low-confidence frames; a spectral octave guard rejects a strong
+  second harmonic that would otherwise
+  read as the next string, and Auto keeps its target until another string is
+  clearly closer for two consecutive readings. The custom editor saves
+  a name and six open notes, and the definitions plus the last active tuning
+  persist across launches. Custom tunings affect the tuner only; the tab arranger
+  keeps standard tuning. A short harmonic reference tone can play the selected
+  string, or the current Auto target; the microphone is torn down while it sounds
+  and restarts afterward when access is available. The microphone is held only while the tuner sheet is open;
+  no tuner audio is recorded, saved, named or uploaded. See
+  [docs/TUNER.md](docs/TUNER.md).
+- **Tune this tab.** A finished result offers **Tune this tab**, which opens the
+  tuner in standard-tuning-only mode with the tab's capo. Targets are the
+  sounding pitches at the capo (capo 2 asks for F♯2 on the low string), and the
+  tuner can switch between the capo targets and open strings without changing
+  the tab, or remove the capo from the tab itself. Custom tunings stay in the
+  free tuner.
+- **Import a track** you already have: pick it from the file picker, paste a direct
+  HTTPS audio link, import a public page that exposes an audio file, or share a file
+  or link straight in from another app (the share sheet entry is documented below).
+  The app downloads a linked file to its temporary directory, then decodes it to
+  22.05 kHz mono locally. YouTube watch pages work in the personal
+  `AudioToTabSideload` build (it embeds yt-dlp and Python); the normal/TestFlight
+  build has no extractor and needs an HTTPS resolver you control. See
+  [docs/AUDIO-LINKS.md](docs/AUDIO-LINKS.md).
 - **Transcribes it on-device** with Spotify's Basic Pitch NMP network, converted to
   Core ML and bundled in the app (270 KB, Apache-2.0).
 - **Ships with a sample.** A five-second plucked riff is bundled, so *Try the sample*
@@ -57,14 +84,17 @@ microphone or song.mp3  ──▶  AAC/m4a or file, decoded to 22.05 kHz mono
   120 BPM tempo, 480 ticks per quarter, and clip-relative timing with zero offset;
   it is not beat-tracked or quantized.
 - **Shares sheets with the community.** A finished tab can be published to a
-  public CloudKit feed from **Share to community**; other players can browse it in
-  the **Community** screen without a custom account. The public record contains the
-  printable tab text, title, display name, note count, creation date, capo,
-  transpose, maximum fret, voice and the iCloud identity CloudKit associates with
-  the upload. Source audio and raw note events, including the dropped-note MIDI and
-  timestamp audit, stay on the device. Community sheets are read-only, the feed
-  loads 60 records at a time with **Load more**, and the upload form asks for
-  explicit confirmation before publishing.
+  public feed from **Share to community**; other players can browse it in the
+  **Community** screen without a custom account. The paid build uses CloudKit and
+  the free sideload build uses Supabase; both store only the public record. It
+  contains the printable tab text, title, display name, note count, creation date,
+  capo, transpose, maximum fret and voice, plus the iCloud identity CloudKit
+  associates with a paid upload. Source audio and raw note events, including the
+  dropped-note MIDI and timestamp audit, stay on the device. Community sheets are
+  read-only, both feeds load 60 records at a time with **Load more**, free-build
+  uploads are rate-limited in Postgres, and the upload form asks for explicit
+  confirmation before publishing. See
+  [docs/FREE-COMMUNITY.md](docs/FREE-COMMUNITY.md) for the free build.
 - **Names the song.** The tab is saved first, with the filename as its title, and
   then the app asks ShazamKit to match a one-way signature of the first twelve
   seconds, looks the match up in MusicBrainz for the artist, album and release date,
@@ -73,7 +103,9 @@ microphone or song.mp3  ──▶  AAC/m4a or file, decoded to 22.05 kHz mono
   and is never replaced by a later lookup. A cover chosen from the photo library is
   downscaled and re-encoded as a JPEG before it joins the tab's folder. Matching is
   best effort: a clip shorter than three seconds, a bootleg, or an offline phone
-  leaves the filename as the title and the result screen says why. See
+  leaves the filename as the title and the result screen says why. A tab saved
+  before naming existed, or one whose lookup failed, can be opened from Recent
+  and named later with **Identify with Shazam** in the song card. See
   [docs/SONG-RECOGNITION.md](docs/SONG-RECOGNITION.md).
 - **Keeps a Recent list.** Every finished tab is saved on-device with a copy of its
   source audio and, when recognition found one, its cover. It survives relaunch, can
@@ -91,8 +123,11 @@ microphone or song.mp3  ──▶  AAC/m4a or file, decoded to 22.05 kHz mono
 ## Running it
 
 1. `open AudioToTab.xcodeproj` (Xcode 16 or newer — the project uses
-   file-system-synchronized groups, `objectVersion = 77`).
-2. Set the same Team on **both** targets, `AudioToTab` and `AudioToTabShare`.
+   `objectVersion = 77`). For the free personal build, choose the
+   **AudioToTabSideload** target; the normal **AudioToTab** target is the
+   App Store/TestFlight product.
+2. Set the same Team on the targets you build: `AudioToTab`, `AudioToTabShare`,
+   and `AudioToTabSideload`.
    The checked-in signing identity is:
    - app: `com.oliverdoesshid.audiototab`
    - extension: `com.oliverdoesshid.audiototab.share`
@@ -121,14 +156,38 @@ microphone or song.mp3  ──▶  AAC/m4a or file, decoded to 22.05 kHz mono
    is set in both configurations, so the prompt appears instead of the system killing
    the app for asking.
 
-No packages or CocoaPods. Transcription and audio analysis stay on the device. Song
-identification is the one network path: ShazamKit receives a one-way signature derived
-from the clip, then the matched title or ISRC goes to MusicBrainz and the cover to the
-Cover Art Archive — the recording itself is never uploaded, and nothing is sent when a
-clip is never finished or the phone is offline. Community browsing and publishing use
-the public CloudKit database only when the user opens **Community** or chooses **Share
-to community**. A paid Apple Developer account is needed for App Groups,
-iCloud/CloudKit, and TestFlight, not for a simulator run.
+The normal target has no packages or CocoaPods. The personal
+`AudioToTabSideload` target adds the MIT-licensed `ytdlp-apple` package so it can
+read YouTube links in-process; that is why it is about 40 MB larger and why it is
+kept out of the normal/TestFlight target. Transcription and audio analysis stay on
+the device. A link import sends the pasted URL to its host (or to the optional
+resolver or YouTube for a YouTube link) and downloads only the audio file; it
+does not upload the library.
+Song identification is a network path: ShazamKit receives a one-way signature
+derived from the clip, then the matched title or ISRC goes to MusicBrainz and the
+cover to the Cover Art Archive — the recording itself is never uploaded, and
+nothing is sent when a clip is never finished or the phone is offline; tapping
+**Identify with Shazam** on an unidentified saved tab sends that tab's one-way
+signature. Community browsing and publishing use the public CloudKit database in
+the paid build, or the public Supabase table in the free sideload build, only when
+the user opens **Community** or chooses **Share to community**. A paid Apple
+Developer account is needed for App Groups, iCloud/CloudKit, and TestFlight, not
+for a simulator run.
+
+For a free-signed build without CloudKit or the App Group extension, follow
+[docs/FREE-COMMUNITY.md](docs/FREE-COMMUNITY.md). Its Community backend is already
+configured in `Config/AudioToTab-Info.plist` and `project.yml`; build the
+`AudioToTabSideload` target, which sets the `SIDELOAD` condition, uses the empty
+`Config/AudioToTab-Sideload.entitlements` file, and links the embedded YouTube
+extractor so free signing does not inherit the paid iCloud or App Group
+capabilities.
+
+**Automatic updates for that build.** `.github/workflows/sideload-ipa.yml` builds
+the sideload target unsigned and republishes it with a SideStore/AltStore source
+on the rolling `sideload-latest` release. Add the source URL in SideStore and it
+downloads, re-signs and installs each newer build on refresh — no Mac involved.
+The free-account limits, the stable source URL and the pipeline are in
+[docs/UPDATES.md](docs/UPDATES.md).
 
 ## Signed TestFlight path
 
@@ -157,12 +216,13 @@ brew install xcodegen && xcodegen generate
 `.github/workflows/ios-build.yml` builds the app on a macOS runner, so the Swift goes
 through a compiler without a Mac in the loop. Four jobs run in parallel:
 
-- **Checked-in project** — builds `AudioToTab.xcodeproj` exactly as committed. This is
-the only check that exercises the hand-written `project.pbxproj`: its synchronized
-group, the appex embed phase and the target dependency.
+- **Checked-in project** — builds both `AudioToTab` and `AudioToTabSideload` from
+`AudioToTab.xcodeproj` exactly as committed. This exercises the normal app's package-free
+target, the Sideload package and Python phase, the appex embed phase, and the target
+dependencies.
 - **xcodegen project** — installs xcodegen, regenerates the project from `project.yml`,
-prints `xcodebuild -list`, then builds that. This is what keeps the fallback spec
-honest.
+prints `xcodebuild -list`, then builds both targets from that generated project. This is
+what keeps the fallback spec honest.
 - **Algorithm checks** — installs Bun 1.4.2 and the one bench dependency, then runs
 `tools/validate.mjs`, `tools/check-project.mjs`, `tools/check-gitignore.mjs` and the
 bench self-test. These are the same checks documented below, now gated on every CI run
@@ -179,15 +239,19 @@ the jobs can fail without that setting, but a merge can still go through. The fi
 is kept stable because existing protection rules may already refer to it.
 
 The checked-in job also runs the standalone MIDI timing, tab-arrangement and community
-validation tests before building. The two build jobs use `-target AudioToTab` rather
-than `-scheme`:
+validation tests, plus the Sideload extractor's macOS typecheck and fake-runner tests,
+before building. All build steps use `-target` rather than `-scheme`:
 xcodegen does not
 generate schemes, and the checked-in project has none either — Xcode creates them per
 user in the UI, and they are not committed — so `-scheme` would fail with "does not
-contain a scheme named AudioToTab". Both use `-sdk iphonesimulator` with
-`IPHONEOS_DEPLOYMENT_TARGET=17.0`, which checks API availability against iOS 17 even
-though the runner's SDK is newer, and `CODE_SIGNING_ALLOWED=NO`, so the App Group
-entitlement needs no provisioning. Each build job uploads `build.log` when it fails.
+contain a scheme named AudioToTab". The checked-in job builds both `AudioToTab` and
+`AudioToTabSideload`; the generated-project job builds both as well, so `project.yml`'s
+package and Python phase are tested too. The simulator steps use `-sdk iphonesimulator`
+with `IPHONEOS_DEPLOYMENT_TARGET=17.0`, which checks API availability against iOS 17
+even though the runner's SDK is newer, and `CODE_SIGNING_ALLOWED=NO`, so the App Group
+entitlement needs no provisioning. The checked-in job also builds the Sideload app for
+`iphoneos` with signing disabled and inspects its embedded Python, which is the same
+architecture path the unsigned IPA uses. Each build job uploads its log when it fails.
 
 Neither build job downloads an iOS 17 simulator runtime: the app is compiled for the
 simulator with a 17.0 floor, not run on a 17.x device image. The workflow builds on every
@@ -227,21 +291,51 @@ twice.
 The extension deliberately does no analysis: a share sheet lives for a few seconds, and
 the note model needs longer than that. It only moves the file and hands over.
 
+### Opening a link from Shortcuts
+
+The app also accepts an import URL directly, so a Shortcuts **Open URLs** action (or
+another app) can hand over a web link without the share extension or its App Group
+inbox. Percent-encoding the nested link is recommended; only an HTTPS web link is accepted:
+
+```text
+audiototab://import?url=https%3A%2F%2Fexample.com%2Fsong.mp3
+audiototabsideload://import?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3Dabc123
+```
+
+Use `audiototab` for the normal/TestFlight app. The personal `AudioToTabSideload`
+target has its own `audiototabsideload` scheme, so both builds can be installed and a
+Shortcut can choose the one with YouTube support even when the normal app also handles
+`audiototab`. A custom import URL outranks the App Group inbox in either order: the
+link it names starts importing instead of an older queued share, and if the fallback
+already started an inbox import, that import stops and the shared item goes back to
+the inbox for the next launch. The fallback never waits a guessed interval for a URL
+to arrive. An import you started yourself is never cancelled: links that arrive
+during one wait for it and start in order when it ends, after you dismiss any error
+it leaves. Cancelling that import or starting over discards the waiting links.
+
 ## What you can put in
 
 | Input | Works? |
 | --- | --- |
 | Record from the microphone | yes — the primary path |
 | A file you exported and imported with the file picker | yes |
-| Share sheet → Audio to Tab | yes |
+| A direct HTTPS audio file | yes — **Import from link** |
+| A public page that exposes `og:audio` or `<audio src>` | yes — **Import from link** |
+| A YouTube watch link | yes in the personal **AudioToTabSideload** build; the normal build needs an HTTPS resolver |
+| Another yt-dlp media page (SoundCloud, Bandcamp, Vimeo, TikTok, …) | yes in **AudioToTabSideload** for the supported hosts; the normal build does not bundle an extractor |
+| Share sheet → Audio to Tab | yes — file or link, in the paid build with the share extension |
+| A Shortcuts `Open URLs` action or another app | yes — `audiototab://import?url=…` in the normal build, `audiototabsideload://import?url=…` in the personal build |
 | Anything longer than 8 minutes | no — capped so transcription stays quick |
 
-There is no link field, and no URL input of any kind. A link field sounds convenient and
-isn't: YouTube, Spotify, SoundCloud and TikTok keep their audio behind a player, so a
-paste fails on nearly every song link anyone would actually want to try. Recording, or
-exporting the file and importing it, works every time. The transcription path itself
-stays on-device; the only network feature is the separate, opt-in community feed, which
-receives a printed sheet when the user explicitly publishes one.
+**Import from link** is in the home screen and accepts a pasted URL. The normal
+App Store/TestFlight target deliberately has no YouTube extractor: it handles direct
+audio, public pages, and a YouTube resolver you configure, because shipping a
+downloader would fail review. The personal `AudioToTabSideload` target embeds
+yt-dlp and Python, so it handles YouTube and the supported media hosts without a
+separate resolver. Spotify, Apple Music and other DRM services do not work in either
+build. The transcription path stays on-device. Song naming and the opt-in community
+feed are the other network features; neither uploads the recording, and the community
+feed receives a printed sheet only when the user explicitly publishes one.
 
 Only transcribe material you have the rights to use. Only publish community sheets you
 made and have the rights to share.
@@ -279,8 +373,16 @@ bins) if the names differ.
 AudioToTab/
   App/         AudioToTabApp.swift     entry point, share pickup, navigation root
                AppModel.swift          pipeline orchestration, phase state
+               ExternalImportActivation.swift  URL-vs-inbox order coordinator
   Audio/       AudioAcquirer.swift     file import + AVAssetReader decode
+               AudioLinkImporter.swift direct/page link download + resolver
+               YouTubeExtractor.swift  sideload-only in-process yt-dlp download
                Recorder.swift          microphone → AAC/m4a, metering, permission
+               MicrophonePermission.swift shared record-permission request
+  Tuner/       PitchDetector.swift     pure YIN, strings, custom tuning model + storage, capo targets
+               GuitarTuner.swift       live mic engine, smoothing and session lifecycle
+               ReferenceTone.swift     pure harmonic reference sample generation
+               ReferenceTonePlayer.swift playback engine, watchdog and session handoff
   Analysis/    NoteEvent.swift         transcription value types
                BasicPitchModel.swift   Core ML wrapper, model discovery
                BasicPitchPipeline.swift windowing + note decoding
@@ -299,9 +401,13 @@ AudioToTab/
                OriginalPlayer.swift    AVAudioPlayer source transport
   Community/   Community.swift         public sheet fields + upload validation
                CommunityService.swift  CloudKit public-database read/publish
+               SupabaseCommunityService.swift free-build REST read/publish
                CommunityModel.swift    feed state and upload transaction
-  Views/       HomeView.swift          recording, file import, Recent list, Community
-               ResultView.swift        tab, capo/transpose controls, playback, share
+  Views/                      HomeView.swift          recording, file/link import, tuner entry, Recent, Community
+               ImportLinkView.swift    direct-link sheet and resolver-aware YouTube message
+
+               TunerView.swift         live tuner readout, gauge, string picker, custom editor, tab capo
+               ResultView.swift        tab, capo/transpose controls, tune-this-tab, playback, share
                CommunityView.swift     public feed
                CommunityTabDetailView.swift read-only public sheet
                CommunityUploadView.swift public-sharing confirmation + form
@@ -317,10 +423,15 @@ AudioToTabShare/
   PrivacyInfo.xcprivacy                same no-tracking/file-metadata declaration
 Shared/
   ShareInbox.swift                     App Group hand-off, compiled into both targets
-Config/                                Info.plists and entitlements for both targets
+Config/                                Info.plists and paid/free entitlements
+supabase/    migrations/               tracked community_tabs schema + RLS
 docs/        TESTFLIGHT.md             signed archive + TestFlight runbook
              DEVICE-SMOKE.md           real-device release checklist
              COMMUNITY.md              CloudKit public schema + community smoke setup
+             FREE-COMMUNITY.md          Supabase free-build backend + sideload steps
+             AUDIO-LINKS.md             link import, resolver contract and limits
+             TUNER.md                  tuner signal path, privacy and device checks
+             UPDATES.md                SideStore source + automatic sideload updates
 tools/validate.mjs                     runnable checks for the algorithm layer
 tools/check-gitignore.mjs              fails if tracked files match .gitignore
 tools/melody-mirror.mjs                shared melody-extractor mirror
@@ -328,6 +439,9 @@ tools/roundtrip/                       known-tab accuracy bench + generated repo
 Tests/MidiExportTimingTests.swift      compiled MIDI timing test for CI
 Tests/TabArrangementTests.swift       compiled capo/transpose/drop test for CI
 Tests/CommunitySubmissionTests.swift  compiled public-upload validation test for CI
+Tests/SupabaseCommunityTests.swift    compiled Supabase client contract test for CI
+Tests/AudioLinkTests.swift            compiled link parsing/download test for CI
+Tests/PitchDetectorTests.swift        compiled guitar pitch-detection test for CI
 ```
 
 ## Verification
@@ -423,9 +537,52 @@ accuracy.
 Community upload validation has a third compiled test. macOS CI compiles the pure
 `Community/Community.swift` rules with `Tests/CommunitySubmissionTests.swift`, then
 checks trimmed titles, the anonymous fallback, blank and too-large sheets, non-positive
-note counts, and out-of-range capo/transpose/fret values. It does not exercise CloudKit,
-which needs an iCloud container and a device. See [docs/COMMUNITY.md](docs/COMMUNITY.md)
-for the dashboard schema, indexes, production deployment and two-account pass.
+note counts, and out-of-range capo/transpose/fret values. A fourth compiled test
+(`Tests/SupabaseCommunityTests.swift`) runs the Supabase client through a
+`URLProtocol` stub: it checks the `apikey`-only header, page tokens and ordering,
+query, JSON request body, Postgres six-digit timestamp decoding, response fields,
+and 401/429/500 mapping. It does
+not exercise CloudKit, which needs an iCloud container and a device, or the live
+Supabase project from CI. See [docs/COMMUNITY.md](docs/COMMUNITY.md)
+for the CloudKit dashboard schema and [docs/FREE-COMMUNITY.md](docs/FREE-COMMUNITY.md)
+for the free Supabase path.
+
+The link importer has a compiled contract test. macOS CI compiles
+`AudioLinkImporter` with `Tests/AudioLinkTests.swift`, then checks HTTPS parsing,
+relative `og:audio` discovery, direct-file downloads, resolver routing, and the
+no-resolver/no-audio failures. It does not exercise AVFoundation decoding, the
+sheet, a live host, or a resolver. See [docs/AUDIO-LINKS.md](docs/AUDIO-LINKS.md).
+
+The guitar tuner's detector has a sixth compiled test. macOS CI compiles the pure
+`PitchDetector` with `Tests/PitchDetectorTests.swift`, then checks sine tones at all
+six standard open-string frequencies in cents, the automatic string match, chromatic
+note labels, the 445 Hz sharp-A cents value, a harmonic-rich low E, and silence
+rejection. It also checks the preset order, Drop D's lowered sixth string, the exact
+one-semitone offset and flat names of half-step down, and the displayed reference
+line. It also feeds Drop D's 73.4 Hz low D and half-step down's 77.8 Hz low E♭
+through the detector and automatic matcher, and checks the string-number lookup
+used when a manual choice survives a tuning change. It builds custom Drop C and
+Drop B tunings, runs every open string through the 55 Hz-floor detector, checks
+the custom editor's A1–G4 bounds, and round-trips definitions and the active
+selection through a throwaway `UserDefaults` suite. It also checks that corrupt,
+duplicate, reserved-name or incomplete records are ignored and that using a
+custom tuning leaves `GuitarTuning.standard` unchanged. The same pure test covers
+the result context: standard-only, zero-capo targets unchanged, capo 2's
+F♯2/B2/E3/A3/C♯4/F♯4 targets, and capo 12's E5 target with the raised detector
+ceiling. The tab-arrangement tests still cover the standard arranger. The
+reference tone's sample count, finite samples, peak and fade edges are checked.
+The same test bounds YIN confidence, rejects deterministic aperiodic noise,
+keeps a dominant second harmonic on the low E, leaves a clean second string
+unchanged, and exercises the Auto lock's one-reading hold, two-reading switch,
+silence-broken challenger sequence, close-tie margin, manual-vs-lock resolution,
+reset and capo targets. A target-state test proves the resolved target actually
+drives the gauge cents and the reference-string choice: a locked low E reading
+of the A string reports +500 cents and keeps the E2 reference, a manual high E
+reports −2400 cents for the same pitch, and an invalid manual number falls back
+to the lock. The custom editor, the result's capo-tuner action, a real relaunch, the
+microphone, `AVAudioEngine`, the permission flow, the menu and the UI remain
+device checks; the tuner device rows are still unrun. See
+[docs/TUNER.md](docs/TUNER.md).
 
 The capo/transpose path has a second compiled test. macOS CI compiles the real
 `Fretboard`, arranger, melody, renderer, chord estimator, chord diagram, document and
@@ -443,26 +600,28 @@ zero-length clamping. A one-second note lands at tick 960 because the exporter m
 clip seconds directly onto 960 ticks per second rather than normalizing the first note
 to zero.
 
-`bun tools/check-project.mjs` parses the hand-written `project.pbxproj` as an old-style
-property list: every object reference has to resolve to a defined object, the app target
-has to list its synchronized source folder, and both products have to appear in the
-Products group. It also checks the two-target wiring, which is easy to break by hand —
-the extension is embedded by a copy-files phase, the app depends on a proxy that points
-at it, both targets compile `Shared/ShareInbox.swift`, both declare the App Group through
-an entitlements file that exists, and the extension's Info.plist names the share-services
-point while leaving generated-plist merging on. It also checks the signing identity:
-the checked-in app and extension bundle IDs, the matching App Group in both entitlements
-and `ShareInbox.appGroup`, the iCloud/CloudKit container and service in the app
-entitlements, the export-compliance key, both privacy manifests, and a 1024px PNG app
-icon with no alpha. It checks the community service, feed, detail, upload sheet,
-validation test and CI step, and fails if the deleted link importer reappears anywhere,
-so recording and transcription keep their no-link-import boundary. It also fails if the
+`bun tools/check-project.mjs` parses the xcodegen-generated `project.pbxproj` as an
+old-style property list: every object reference has to resolve to a defined object, the
+source files have to be reachable from their groups, and the products have to appear in
+the Products group. It also checks the app/extension wiring — the extension is embedded
+by a copy-files phase, the app depends on a proxy that points at it, both normal targets
+compile `Shared/ShareInbox.swift`, both declare the App Group through an entitlements
+file that exists, and the extension's Info.plist names the share-services point while
+leaving generated-plist merging on. It also checks the signing identity: the checked-in
+app and extension bundle IDs, the matching App Group in both entitlements and
+`ShareInbox.appGroup`, the iCloud/CloudKit container and service in the app entitlements,
+the export-compliance key, both privacy manifests, and a 1024px PNG app icon with no
+alpha. It checks the community service, feed, detail, upload sheet, validation test and
+CI step. It verifies the link-importer, import-sheet, resolver and sideload-extractor
+wiring, and that `AudioToTab` and `AudioToTabShare` have no package product dependencies,
+so the App Store target cannot accidentally acquire the YouTube extractor. It also fails
+if the
 library loses its Application Support root, its 30-tab/500 MB caps, its
 save/list/load/delete entry points, or the model and entry-screen wiring that saves,
 reopens and deletes a tab. The song layer is checked the same way: the stored schema 3
 record, the migrate-from-title path, the recognition service's Shazam and MusicBrainz
 steps, the song card and editor wiring, and the privacy manifest's audio declaration.
-Useful if you edit the project by hand.
+Useful after editing `project.yml` and regenerating the project.
 
 `bun tools/check-gitignore.mjs` uses `git ls-files -ci --exclude-standard` and fails if
 any file in the index is matched by `.gitignore`. Git keeps serving a tracked ignored
@@ -472,16 +631,21 @@ ref, which catches a credential that was added and later deleted. The library ch
 also require the `schemaVersion` field, the missing-version default, and the
 unsupported-version error path.
 
-**What was not verified:** the app on a device. macOS CI now compiles both project
-variants, but the Swift has never been launched in a simulator or on a device, and no UI
-has ever been rendered. The melody extractor is mirrored in `tools/melody-mirror.mjs`,
-but that mirror is not the Swift implementation and the voice picker has not been seen on
-a screen. Every API call was checked against Apple's documented signatures (and the Core ML
-model's real I/O was read out of the bundled package); the first CI build then passed on
-both variants. A successful build is still not a device run. The checks above run a
-line-for-line JavaScript mirror of the algorithms, not the shipped Swift. The bench now
-measures transcription quality on clean synthetic plucks; microphone recordings and the
-shipped Core ML path remain unmeasured until you run the app on a device.
+**What was not verified:** the app on a device. macOS CI now compiles both the normal
+and Sideload targets, but the Swift has never been launched in a simulator or on a
+device, and no UI has ever been rendered. A real YouTube link has not been run through
+the app, the embedded Python, or a device build; the extractor wrapper is typechecked
+against a checked-in YTDLP stub and its success, cancellation, exit-code and cleanup
+paths are covered by fake-runner tests, but CI does not call the package. CI verifies that the
+runtime and resources are packaged, not that extraction succeeds today. The melody extractor is
+mirrored in `tools/melody-mirror.mjs`, but that mirror is not the Swift implementation
+and the voice picker has not been seen on a screen. Every API call was checked against
+Apple's documented signatures (and the Core ML model's real I/O was read out of the
+bundled package); the first CI build then passed on both targets. A successful build is
+still not a device run. The checks above run a line-for-line JavaScript mirror of the
+algorithms, not the shipped Swift. The bench now measures transcription quality on clean
+synthetic plucks; microphone recordings and the shipped Core ML path remain unmeasured
+until you run the app on a device.
 
 The original-audio transport has never run either: `AVAudioPlayer`, the Tab/Original
 switch, and the shared highlight are checked only by source wiring, not by playback on
@@ -494,6 +658,11 @@ checked is structural: `bun tools/check-project.mjs` asserts that the recorder e
 that `finishRecording` ends in `importFile`, that the entry screen wires both buttons,
 and that `NSMicrophoneUsageDescription` is present in both build configurations and in
 `project.yml`, because a missing key makes iOS terminate the app on the first record.
+
+The tuner has the same gap. The YIN detector has compiled tests, but the
+`AVAudioEngine` input tap, `.record`/`.measurement` session handoff, microphone
+permission recovery, background release and live needle have never run on a device.
+Those paths are source-checked and compiled; they are not measured.
 
 The tab library has not been exercised either. Its folder layout, audio copy, JSON
 round-trip, version default/rejection, and oldest-first eviction are checked only
@@ -536,10 +705,20 @@ See [docs/SONG-RECOGNITION.md](docs/SONG-RECOGNITION.md) for the design and its 
   clip-relative ticks with no offset, count-in, instrument program, or beat grid.
   Open it in a DAW to edit tempo or quantize; the source note attacks stay as
   transcribed.
-- **One tuning:** standard E A D G B e, with a selectable 0–12 capo, 0–12 upward
-  transpose and a 12/15/17/19-fret physical neck limit from the result screen. The
-  capo is physical: notes below it are reported as below-capo rather than moved or
-  faked, and the frets above the capo shrink by the capo's position.
+- **The tuner has three built-in presets and custom six-note tunings.** It offers
+  standard, Drop D and half-step down at A4 = 440 Hz, plus saved custom tunings
+  such as Drop C and Drop B. There are no standalone capo presets and no
+  chromatic tuning mode; a finished tab can open **Tune this tab**, which uses
+  the tab's capo in standard tuning and offers a way back to open strings. It is
+  a live input mode, not part of the tab library; custom tunings do not change
+  the standard arranger. The custom editor, the capo-tuner action, YIN confidence,
+  octave guard, Auto target lock and lowered Drop C/B detector path have not been
+  run on a device.
+- **Tab arrangement is still standard tuning:** E A D G B e, with a selectable
+  0–12 capo, 0–12 upward transpose and a 12/15/17/19-fret physical neck limit from
+  the result screen. The capo is physical: notes below it are reported as
+  below-capo rather than moved or faked, and the frets above the capo shrink by the
+  capo's position. The tuner's presets and custom tunings do not change the arranger.
 - **The tab grid still has a 60 ms column floor.** Melody mode preserves a faster
   run as separate notes and plays them, but consecutive attacks closer than that
   can share a printed column.

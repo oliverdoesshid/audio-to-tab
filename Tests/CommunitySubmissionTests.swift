@@ -37,6 +37,17 @@ struct CommunitySubmissionTests {
         try expectError(.authorTooLong) {
             _ = try submission(author: String(repeating: "a", count: CommunityLimits.maxAuthorCharacters + 1))
         }
+        let family = "👨‍👩‍👧‍👦"
+        let scalarTitle = String(repeating: family, count: 12)
+        try expect(scalarTitle.count == 12, "the fixture should be twelve grapheme clusters")
+        try expect(CommunityLimits.characterCount(scalarTitle) == 84,
+                   "the fixture should be 84 Unicode scalars")
+        try expectError(.titleTooLong) {
+            _ = try submission(title: scalarTitle)
+        }
+        try expectError(.authorTooLong) {
+            _ = try submission(author: String(repeating: family, count: 6))
+        }
         try expectError(.emptyTab) {
             _ = try submission(tabText: "  \n ")
         }

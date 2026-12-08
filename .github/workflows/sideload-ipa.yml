@@ -1,0 +1,154 @@
+name: Sideload IPA + appcast
+
+# Builds the free-account sideload app (no App Group or iCloud entitlements),
+# packages an unsigned .ipa, and republishes the rolling release together with
+# the SideStore/AltStore source that points at it. SideStore downloads the IPA
+# and signs it with the phone's own Apple ID, so no certificate belongs in CI.
+#
+# The public source URL is stable across builds:
+#   https://github.com/<owner>/<repo>/releases/download/sideload-latest/appcast.json
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - 'ci/sideload-**'
+    paths:
+      - 'AudioToTab/**'
+      - 'Shared/**'
+      - 'Config/**'
+      - 'AudioToTab.xcodeproj/project.pbxproj'
+      - 'project.yml'
+      - 'tools/appcast.mjs'
+      - '.github/workflows/sideload-ipa.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sideload-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DEPLOYMENT_TARGET: '17.0'
+  RELEASE_TAG: sideload-latest
+  IPA_NAME: AudioToTabSideload.ipa
+  SOURCE_NAME: appcast.json
+
+jobs:
+  ipa:
+    name: Unsigned sideload IPA
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          xcode-select -p
+
+      # The sideload target links the in-process yt-dlp package, so the
+      # checkouts and the Python xcframework must be resolved before building.
+      - name: Resolve packages
+        run: |
+          set -o pipefail
+          xcodebuild -resolvePackageDependencies \
+            -project AudioToTab.xcodeproj \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages"
+
+      # Signing is deliberately off: SideStore re-signs the IPA on the phone.
+      # CURRENT_PROJECT_VERSION is the run number so every build is newer than
+      # the last one and SideStore offers it as an update.
+      - name: Build sideload app
+        run: |
+          set -o pipefail
+          xcodebuild -project AudioToTab.xcodeproj -target AudioToTabSideload \
+            -configuration Release -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
+            SYMROOT="$RUNNER_TEMP/build" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            IPHONEOS_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET" \
+            build 2>&1 | tee build.log
+
+      - name: Package IPA
+        id: package
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/build/Release-iphoneos/AudioToTabSideload.app"
+          test -d "$app"
+          # The embedded Python runtime and yt-dlp bundle are what make this
+          # target self-contained; an empty app must fail here, not on a phone.
+          test -f "$app/python/lib/python3.14/os.py"
+          test -d "$app/Frameworks/Python.framework"
+          test -d "$app/ytdlp-apple_YTDLP.bundle"
+
+          version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")
+          build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")
+          test "$build" = "$GITHUB_RUN_NUMBER"
+
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$app" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry -X "$RUNNER_TEMP/$IPA_NAME" Payload)
+
+          size=$(stat -f%z "$RUNNER_TEMP/$IPA_NAME")
+          sha=$(shasum -a 256 "$RUNNER_TEMP/$IPA_NAME" | cut -d' ' -f1)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "size=$size" >> "$GITHUB_OUTPUT"
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Generate appcast
+        run: |
+          set -euo pipefail
+          bun tools/appcast.mjs \
+            --bundle-id com.oliverdoesshid.audiototab.sideload \
+            --version "${{ steps.package.outputs.version }}" \
+            --build "${{ steps.package.outputs.build }}" \
+            --size "${{ steps.package.outputs.size }}" \
+            --sha256 "${{ steps.package.outputs.sha256 }}" \
+            --date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --download-url "https://github.com/${{ github.repository }}/releases/download/$RELEASE_TAG/$IPA_NAME" \
+            --icon-url "https://raw.githubusercontent.com/${{ github.repository }}/main/AudioToTab/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png" \
+            --min-os "$DEPLOYMENT_TARGET" \
+            --out "$RUNNER_TEMP/$SOURCE_NAME"
+          cat "$RUNNER_TEMP/$SOURCE_NAME"
+
+      # One rolling tag keeps the SideStore source URL constant. The IPA and the
+      # source are replaced together, so the source never points at a stale asset.
+      - name: Publish rolling release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release view "$RELEASE_TAG" >/dev/null 2>&1 || \
+            gh release create "$RELEASE_TAG" \
+              --title "Sideload build" \
+              --notes "Unsigned free-account build. Install with SideStore, which signs it with your own Apple ID."
+          gh release upload "$RELEASE_TAG" \
+            "$RUNNER_TEMP/$IPA_NAME" \
+            "$RUNNER_TEMP/$SOURCE_NAME" \
+            --clobber
+
+      - name: Summary
+        run: |
+          {
+            echo "### Sideload build ${{ steps.package.outputs.version }} (${{ steps.package.outputs.build }})"
+            echo
+            echo "- Source: https://github.com/${{ github.repository }}/releases/download/$RELEASE_TAG/$SOURCE_NAME"
+            echo "- IPA: https://github.com/${{ github.repository }}/releases/download/$RELEASE_TAG/$IPA_NAME"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sideload-ipa-build-log
+          path: build.log

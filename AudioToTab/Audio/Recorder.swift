@@ -37,7 +37,7 @@ final class Recorder {
     func start() async {
         guard state != .recording else { return }
 
-        guard await Self.requestAccess() else {
+        guard await MicrophonePermission.request() else {
             state = .denied
             return
         }
@@ -138,20 +138,5 @@ final class Recorder {
         let decibels = Double(recorder.averagePower(forChannel: 0))
         level = max(0, min(1, (decibels + 50) / 50))
         elapsed = Date().timeIntervalSince(startedAt)
-    }
-
-    private static func requestAccess() async -> Bool {
-        switch AVAudioApplication.shared.recordPermission {
-        case .granted:
-            return true
-        case .denied:
-            return false
-        default:
-            return await withCheckedContinuation { continuation in
-                AVAudioApplication.requestRecordPermission { granted in
-                    continuation.resume(returning: granted)
-                }
-            }
-        }
     }
 }

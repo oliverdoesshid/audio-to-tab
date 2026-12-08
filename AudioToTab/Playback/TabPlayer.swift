@@ -197,11 +197,24 @@ final class TabPlayer {
     // MARK: - Engine
 
     private func ensureEngine() -> Bool {
-        if engine != nil { return true }
-
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .default)
         try? session.setActive(true)
+
+        // The tuner owns the microphone session while its sheet is open and
+        // deactivates it on close. An engine left from an earlier play may be
+        // running against that stale session (or have stopped), so never trust
+        // a cached engine without restarting it against the new session.
+        if let engine {
+            engine.stop()
+            do {
+                try engine.start()
+                return true
+            } catch {
+                self.engine = nil
+                node = nil
+            }
+        }
 
         let engine = AVAudioEngine()
         let node = AVAudioPlayerNode()

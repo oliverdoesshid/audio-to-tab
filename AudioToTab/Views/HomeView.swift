@@ -8,6 +8,8 @@ struct HomeView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @State private var isImporting = false
+    @State private var isImportingLink = false
+    @State private var isTuning = false
     @State private var pendingDelete: SavedTabSummary?
 
     var body: some View {
@@ -16,6 +18,7 @@ struct HomeView: View {
                 header
                 recordCard
                 importCard
+                tunerCard
                 if model.isWorking {
                     workingCard
                 } else if case .failed(let message) = model.phase {
@@ -66,6 +69,9 @@ struct HomeView: View {
                 model.reportError(error.localizedDescription)
             }
         }
+        .sheet(isPresented: $isTuning) {
+            TunerView()
+        }
     }
 
     // MARK: - Sections
@@ -79,7 +85,7 @@ struct HomeView: View {
             Text("Audio to Tab")
                 .font(.system(.largeTitle, design: .rounded, weight: .bold))
 
-            Text("Play something into the microphone, import a recording, or share one in — and get guitar tab back.")
+            Text("Play something into the microphone, import a recording, paste a link, or share one in — and get guitar tab back.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -214,6 +220,17 @@ struct HomeView: View {
             .controlSize(.large)
 
             Button {
+                isImportingLink = true
+            } label: {
+                Label("Import from link", systemImage: "link")
+                    .fontWeight(.semibold)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.large)
+
+            Button {
                 model.trySample()
             } label: {
                 Label("Try the sample", systemImage: "waveform")
@@ -224,13 +241,53 @@ struct HomeView: View {
             .buttonStyle(.bordered)
             .controlSize(.large)
 
-            Text("MP3, M4A, WAV, AIFF or FLAC · up to 8 minutes")
+            Text("MP3, M4A, MP4, WAV, AIFF or FLAC · up to 8 minutes · direct link or public audio page")
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
         }
         .padding(16)
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
         .disabled(model.isWorking || model.recorder.isRecording)
+        .sheet(isPresented: $isImportingLink) {
+            ImportLinkView()
+        }
+    }
+
+    private var tunerCard: some View {
+        Button {
+            isTuning = true
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "tuningfork")
+                    .font(.title2)
+                    .foregroundStyle(.tint)
+                    .frame(width: 36)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("TUNER")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .kerning(0.8)
+                    Text("Tune your guitar")
+                        .font(.headline)
+                    Text("Presets and custom tunings · live pitch")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer(minLength: 0)
+
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(16)
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+            .contentShape(RoundedRectangle(cornerRadius: 18))
+        }
+        .buttonStyle(.plain)
+        .disabled(model.isWorking || model.recorder.isRecording)
+        .accessibilityHint("Opens the live guitar tuner")
     }
 
     private var recentCard: some View {
@@ -363,11 +420,71 @@ struct HomeView: View {
     }
 
     private var workingCard: some View {
-        HStack(spacing: 12) {
-            ProgressView()
-            Text(model.workingLabel ?? "Working…")
+        let stage = model.workStage
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                ProgressView()
+                Text(stage?.label ?? "Working…")
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.9)
+                Spacer(minLength: 8)
+                Button {
+                    model.cancelWork()
+                } label: {
+                    Label("Cancel", systemImage: "xmark.circle.fill")
+                }
                 .font(.subheadline.weight(.semibold))
-            Spacer(minLength: 0)
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .accessibilityHint("Stops the download or transcription")
+            }
+            if let stage, stage.progressPhase != nil {
+                if let progress = stage.progress {
+                    ProgressView(value: progress)
+                        .progressViewStyle(.linear)
+                        .tint(.accentColor)
+                        .accessibilityLabel("Download progress")
+                        .accessibilityValue("\(Int((progress * 100).rounded())) percent")
+                } else {
+                    ProgressView()
+                        .progressViewStyle(.linear)
+                        .tint(.accentColor)
+                        .accessibilityLabel("Download progress")
+                        .accessibilityValue("In progress")
+                }
+            }
+            if let detail = stage?.detail, !detail.isEmpty {
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+            if let stage = stage, let total = stage.total {
+                // One capsule per step: the time inside the model run is unknown,
+                // so a bar claiming a percentage would be guessing.
+                HStack(spacing: 10) {
+                    HStack(spacing: 4) {
+                        ForEach(1...total, id: \.self) { step in
+                            Capsule()
+                                .fill(step <= stage.number
+                                      ? Color.accentColor
+                                      : Color.secondary.opacity(0.2))
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 4)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    Text("\(stage.number) of \(total)")
+                        .font(.caption.weight(.medium))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Transcription progress")
+                .accessibilityValue("Step \(stage.number) of \(total)")
+            }
         }
         .padding(16)
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
@@ -390,11 +507,19 @@ struct HomeView: View {
         .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
     }
 
+    private var communityBackendName: String {
+        #if SIDELOAD
+        "Supabase"
+        #else
+        "iCloud"
+        #endif
+    }
+
     private var footer: some View {
         VStack(alignment: .leading, spacing: 6) {
             Label {
                 Text(model.hasModel
-                     ? "Transcription runs on this iPhone. Naming a song sends a Shazam signature, then the matched title to MusicBrainz for its release and cover; community sheets use iCloud only when you publish or browse."
+                     ? "Transcription runs on this iPhone. Link import fetches only the URL you paste; audio is never uploaded. Naming a song sends a Shazam signature, then the matched title to MusicBrainz for its release and cover; community sheets use \(communityBackendName) only when you publish or browse."
                      : "Model missing: add Resources/nmp.mlpackage to the app target.")
             } icon: {
                 Image(systemName: model.hasModel ? "lock" : "exclamationmark.triangle")

@@ -1,7 +1,10 @@
 # Real-device release gate
 
-Run this on a **TestFlight build**, not a simulator or a local debug build. This is the
-manual gate for the microphone, the eight-minute boundary, the share extension, audio
+Run the P0 sections (1–9, including 3b) on a **TestFlight build**, not a simulator
+or a local debug build. Section 3b uses the **AudioToTabSideload** build for its
+YouTube and screen-awake rows, and the normal TestFlight build for its resolver
+and paid share-extension rows. This is the manual gate
+for the microphone, the eight-minute boundary, link import, the share extension, audio
 output, source switching, and route changes. A row is **Pass** only when every item in
 its Pass criteria column is observed. Any item in its Fail criteria column makes the row
 **Fail**. **Blocked** is not a pass.
@@ -13,8 +16,10 @@ its Pass criteria column is observed. Any item in its Fail criteria column makes
 | TestFlight version / build | |
 | Previous TestFlight build for upgrade | |
 | App bundle ID | `com.oliverdoesshid.audiototab` |
+| Sideload bundle ID (section 3b L3, L8) | `com.oliverdoesshid.audiototab.sideload` |
 | Share extension bundle ID | `com.oliverdoesshid.audiototab.share` |
 | App Group | `group.com.oliverdoesshid.audiototab` |
+| Sideload URL scheme | `audiototabsideload` |
 | Distribution | Internal or External |
 | Device / model | |
 | iOS version | |
@@ -126,6 +131,25 @@ Import through **Choose audio file**, not the share sheet, for this section.
 | I4 | Import the exact **8:02** file (482 s). | The app rejects it with the “Keep it under 8 minutes” message, shows no partial tab, and leaves the import controls usable. | It is accepted, a partial tab appears, the message is unrelated, or the app hangs. | |
 | I5 | Import a short clip in M4A, WAV, MP3, AIFF, and FLAC, the five formats named in the app footer. | Every listed format reaches a tab and both sources are available and playable. | Any listed format fails without a clear, actionable message, or a supported format produces an empty tab. | |
 | I6 | Time the 8:00 import and interact with the app immediately afterward. | The result arrives within 180 seconds, with no crash or jetsam, and the UI responds within 2 seconds after completion. Record elapsed time and any memory warning. | Crash, jetsam, a stuck spinner over 180 seconds, or an unresponsive UI after completion. | |
+| I7 | Start the 8:00 import, watch the working card through its steps, then tap **Cancel** while it says **Listening for notes**. | The card names each step and shows the step count, Cancel clears it at once, no tab or Recent row appears, and another import starts immediately. | The card stays until the transcription finishes, a tab or Recent row appears, or the import controls stay disabled. | |
+
+## 3b. Link import (P0)
+
+Run this section on the **AudioToTabSideload** build for the YouTube and
+screen-awake rows, and on the normal **AudioToTab** TestFlight build for the
+resolver row. Use a direct audio link and a page you control; do not use private
+or unlicensed material.
+
+| ID | Steps | Pass criteria | Fail criteria | Result |
+| --- | --- | --- | --- | --- |
+| L1 | Tap **Import from link**, paste a direct HTTPS MP3 or M4A link, and start the import. | The working card says **Downloading audio…**, then the tab appears; Original plays the downloaded file and no browser or document picker is needed. | No download, wrong title, missing original, or a crash. | |
+| L2 | Paste a public page whose HTML exposes `og:audio` or an `<audio src>` and import it. | The page title becomes the tab title, the audio is downloaded, and Original plays it. | The page is treated as audio, no candidate is found, or the app crashes. | |
+| L3 | On the **AudioToTabSideload** build, paste a YouTube watch link with no resolver configured. | It reaches a tab through the embedded extractor without a separate resolver, and Original plays the downloaded audio. | The build asks for a resolver, the extractor fails without an actionable message, or the app crashes. | |
+| L4 | On the normal TestFlight build, paste a YouTube link with no resolver; then configure an HTTPS resolver that returns audio and repeat. | Without a resolver, the sheet explains the limitation and makes no request. With a working resolver, the link reaches a tab and Original plays the resolver audio. | The normal build silently downloads HTML or makes a request without a resolver, or a working resolver cannot be used. | |
+| L5 | Paste an `http://` link, then a public page with no audio, then a link over 128 MB if available. | Each is rejected with a specific message, the controls remain usable, and no partial tab is saved. | Cleartext is fetched, a page with no audio hangs, or an oversized file is accepted. | |
+| L6 | Share a public URL into Audio to Tab from Safari on the paid build. | The app opens at the link import flow and exactly one tab is created after the download. | The link is lost, the app opens the wrong flow, or two tabs are created. | |
+| L7 | Run `audiototab://import?url=…` on the normal build from Shortcuts or Safari. Run `audiototabsideload://import?url=…` on the Sideload build while an older shared file is waiting in the App Group inbox. Repeat by opening the app from that waiting share and firing the link as soon as the share import appears. | The named link is the tab on screen in the correct build. A link that lands during the inbox import stops it and leaves the shared item in the inbox for the next launch; a share that had already finished stays in Recent. | The command is ignored, the inbox item is the tab on screen, the interrupted share is lost, the wrong build opens, or two imports run at once. | |
+| L8 | Set **Settings → Display & Brightness → Auto-Lock** to **30 seconds**. On the **AudioToTabSideload** build, start a YouTube link import and use **Choose audio file** to pick the **8:00** file from iCloud while it is not downloaded; leave the phone untouched, and repeat with a longer video or a slower iCloud copy if either import finishes before 30 seconds. Then let an import finish, cancel one while it is **Listening for notes**, fail one with the corrupt test file (wait for the failure card), and background one while the working card is still visible by returning to the Home screen (on iPad, use one app window). | During each running import the screen stays on and the working card stays visible past 30 seconds. After finish, Cancel, failure, or backgrounding, the app releases the hold: with no input, the device locks within 45 seconds. | The screen locks or dims during an import, or the device stays awake more than 45 seconds after finish, Cancel, failure, or backgrounding. | |
 
 ## 4. Share from Files and Voice Memos (P0, except E3)
 
@@ -192,13 +216,13 @@ not use private audio or titles in this pass.
 | C3 | Sign out of iCloud, then try **Share to community**. | The form reports that iCloud is required and publishes nothing. | The app hangs, crashes, or reports a generic failure with no guidance. | |
 | C4 | Try an empty title, an overlong title, and an all-dropped tab. | Invalid submissions stay local, the reason is shown, and no community record is created. | Empty or oversized records appear, or the button silently does nothing. | |
 | C5 | Turn on Airplane Mode, open **Community**, then reconnect and refresh. | The previous list stays visible or the inline error explains the failure; refresh recovers; no crash. | The feed disappears permanently, the app hangs, or retry never works. | |
-| C6 | With more than 60 public records, open **Community** and tap **Load more**. | Older sheets append without duplicates, the button remains until the CloudKit cursor is exhausted, and a toolbar refresh returns to the newest page. | Only the first 60 sheets are reachable, duplicates appear, Load more loops, or the app crashes. | |
+| C6 | With more than 60 public records, open **Community** and tap **Load more**. | Older sheets append without duplicates, the button remains until the feed cursor is exhausted, and a toolbar refresh returns to the newest page. | Only the first 60 sheets are reachable, duplicates appear, Load more loops, or the app crashes. | |
 
 ## 9. Route changes (P0)
 
-The app does not install custom `AVAudioSession` route or interruption observers. Record
-the actual OS behavior; a route change must not crash, leave a silent running clock, or
-keep the microphone open.
+The playback path does not install custom `AVAudioSession` route or interruption
+observers; the tuner does. Record the actual OS behavior; a route change must not crash,
+leave a silent running clock, or keep the microphone open.
 
 ### Playback routes
 
@@ -233,6 +257,7 @@ recording for N1; a private recording is expected to fall back to its filename.
 | N4 (P0) | On a recognized tab, tap the pencil, change the song name, artist, album and date, choose your own photo, then save. | The date field accepts `1991`, `1991-09` and `1991-09-10` and rejects impossible ones; the card and the tab title update; the Recent row shows the new cover; the tab's notes and audio are unchanged. | The save fails, the tab loses notes, the old cover returns, or the header title does not follow the correction. | |
 | N5 | Force-quit, reopen the corrected tab from Recent. | The corrected title, artist, album, date and cover are still there, and the source line reads **Details edited**. | The Shazam match reappears over the correction, the cover is missing, or the record fails to open. | |
 | N6 | Open the editor for a saved tab, tap **Remove photo**, and save. | The card and the Recent row fall back to placeholder art; the tab and its source audio are unchanged. | The old cover stays, a stale cover file breaks the reopen, or the audio or notes change. | |
+| N7 | Open a saved tab whose title is still its filename: use the offline-failed tab from N3 after reconnecting, or a schema 1/2 record migrated from an older build. Tap **Identify with Shazam** on the song card. | The card shows **Identifying song…** and clears within about 25 seconds; a match updates the card, tab title and Recent row with the name, artist and cover, while a failure leaves the tab usable and explains why. The action is absent on a hand-edited or already matched tab. | The action is missing on an unidentified saved tab, shown for a corrected tab, a manual correction is replaced, the card never settles, or the tab's notes or audio change. | |
 
 ## 11. Regression checks (P1, except X4)
 
@@ -244,19 +269,38 @@ recording for N1; a private recording is expected to fall back to its filename.
 | X4 (P0) | Finish a recording, an import, and a share; force-quit; reopen each Recent row; delete one. | All three appear with the expected title and notes; reopening restores tab, voice, fret range, and original audio, plus the capo/transpose saved at finish; deletion removes the row and its source. Changes made only on the result screen are previews and are not expected in the saved record. | Missing row, corrupt reopen, lost audio, or a row that cannot be deleted. | |
 | X5 | Inspect the Recent cap message and, if feasible, fill the library to its limit. | The 30-tab / 500 MB message is present and the oldest tab is evicted first when the cap is exceeded. | Wrong cap text, silent data loss, or the newest save disappears. | |
 
-## 12. Sign-off
+## 12. Guitar tuner (P1)
+
+| ID | Steps | Pass criteria | Fail criteria | Result |
+| --- | --- | --- | --- | --- |
+| U1 | On a fresh install, tap **Tune your guitar**. | The microphone prompt names Audio to Tab; after **Allow**, the screen settles on **Listening…**, the level responds when a string is played, and no recording or tab is created. | No prompt, wrong usage text, a crash, a recording starts, or the screen stays on **Opening the microphone…**. | |
+| U2 | Play each open string one at a time, from low E to high E. | Automatic mode selects the matching string, the note label and frequency are plausible, and the needle reaches green within ±5 cents when the string is in tune. A deliberately strong second harmonic stays on the lower string instead of jumping an octave, and a borderline reading does not flip the target. | Wrong string, an octave error, a stuck needle, or no green zone at a correctly tuned string. | |
+| U3 | Tap the A string, play A, then tap **Auto** and play the low E. | The manual target stays on A while the detected note updates; Auto follows the low E again, and only after two clearly closer readings rather than one noisy frame. | Manual selection jumps away, Auto stays fixed, or the target and gauge disagree. | |
+| U4 | Stay silent, then talk near the phone and tap the body. | The screen shows **Play a string** or **Listening…** with no stable invented note; the needle settles or disappears instead of freezing. | A false note remains pinned, the level never moves, or silence produces a confident tuning result. | |
+| U5 | Tap **Done** from the tuner, then record a short clip and play a saved tab. | The microphone indicator turns off within 2 seconds; recording and both playback sources work normally afterward. | The microphone stays on, recording cannot start, playback is silent, or the audio session remains stuck. | |
+| U6 | With a string ringing, lock and unlock the phone, then open Control Center and return. | The tuner releases the microphone in the background and resumes, or shows a clear retry, without a crash, a doubled signal, or a frozen readout. | Crash, a stuck analyzer, the microphone stays open, or audio from the app plays over the tuner. | |
+| U7 | Start the tuner with headphones connected, then unplug them; repeat by switching the input route. | The tuner either continues on the new input or stops with a clear retry; the app never crashes or keeps a stale route. | Crash, silent tuner with no message, or a permanently stuck session. | |
+| U8 | Deny microphone access, confirm the message and **Open Settings**, grant access, then return. | The explanation is actionable, Settings opens, and returning starts the tuner without another force-quit. | No recovery path, the screen stays denied after access is granted, or the app crashes. | |
+| U9 | Open the tuning menu and switch **Standard → Drop D → Half-step down → Standard**, then tune the low string in each preset; repeat with the low string manually selected. | The menu shows the current preset and its reference notes; the low target changes to D2 in Drop D and E♭2 in half-step down; the gauge, string picker and manual selection update in place without closing, pushing or duplicating the tuner screen. | Menu missing, stale frequencies or labels, wrong low string, a reset microphone, or a second tuner screen. | |
+| U10 | Select the A string and tap **Play A2 reference**. Then tap **Auto**, play the low E, tap the reference, and tap **Stop reference** during playback. In Auto with no reading, open **Choose reference string** and play one; dismiss the tuner during a tone, and background it during another. Separately deny microphone access, open the tuner, select a string manually and play its reference. | A clear tone at the selected pitch plays; the level meter reads **Idle** and the microphone indicator is off while it sounds; the tone does not feed back or pin a note. When it ends or Stop is tapped, the microphone restarts, Auto returns to listening, and a manual A selection is unchanged. The Auto menu plays the chosen string without changing Auto. Done or backgrounding silences the tone and closes the microphone. With access denied, the reference still plays for a manually selected string and the copy does not promise a microphone restart. | No audible tone, microphone stays on or hears the tone, Auto stays locked to the reference, the Auto menu changes the mode, the tone continues after Stop/Done/background, the microphone reopens after Done, or the microphone never restarts while access is available. | |
+| U11 | Open the tuning menu and create **Drop C** (C2 G2 C3 F3 A3 D4); play the low C2. Create **Drop B** (B1 F♯2 B2 E3 G♯3 C♯4); play the low B1. Force-quit and reopen the tuner, select each custom in turn, edit one note, then delete it. | Both low strings read their target note within ±5 cents in Auto and manual modes. The customs appear in the menu and survive relaunch; an edit updates the target; deleting the active custom falls back to Standard; a new import still shows standard tuning. | Either low string reads an octave high or fails to register, a valid six-note tuning is rejected, definitions or the active choice are lost on relaunch, delete leaves a dead entry, or the tuner crashes. | |
+| U12 | Open a tab with **Capo 2**, tap **Tune this tab**, and play the low string. Check the target notes and string buttons, then tap **Tune open strings**; confirm the tab still says Capo 2. Tap **Tune at capo 2**, then **Remove capo from this tab**. | The tuner is Standard-only with no tuning menu, and the capo 2 targets read F♯2 · B2 · E3 · A3 · C♯4 · F♯4; the low string reads F♯2. **Tune open strings** changes the targets to E2 · A2 · D3 · G3 · B3 · E4 without rebuilding the tab; **Tune at capo 2** returns to F♯2 targets; **Remove capo from this tab** rebuilds the result at no capo and leaves the tuner on open strings. The custom tuner selection is unchanged after closing. | A custom tuning or tuning menu appears, the targets stay at open-string pitches, tuning open strings silently changes the tab, tune-at-capo does not restore the capo targets, remove-capo does not update the result, or the paths leave the tuner and tab disagreeing. | |
+
+## 13. Sign-off
 
 | Gate | Required rows | Result | Owner | Notes / bug links |
 | --- | --- | --- | --- | --- |
 | TestFlight install and upgrade | T1–T7 | | | |
 | Recording | R1–R8 | | | |
 | Eight-minute import | I1–I6 | | | |
+| Link import | L1–L8 | | | |
 | Share from Files and Voice Memos | E1–E8 (E3 P1) | | | |
 | Tab synth | B1–B6 | | | |
 | Original playback | O1–O5 | | | |
 | Source switching | S1–S9 | | | |
 | Community sheets | C1–C6 | | | |
-| Song recognition | N1–N6 (N4 is P0) | | | |
+| Song recognition | N1–N7 (N4 is P0) | | | |
+| Guitar tuner | U1–U12 | | | |
 | Route changes | A1–A9 | | | |
 | Regression | X1–X5 | | | |
 

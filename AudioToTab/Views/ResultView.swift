@@ -22,6 +22,7 @@ struct ResultView: View {
     @Environment(AppModel.self) private var model
     @State private var isSharingToCommunity = false
     @State private var isEditingSong = false
+    @State private var isTuning = false
 
     private let fretChoices = [12, 15, 17, 19]
     private let capoChoices = Array(0...TabArrangementLimits.maximumCapo)
@@ -132,6 +133,9 @@ struct ResultView: View {
                 SongDetailsEditor(song: song, artworkData: model.artworkData)
             }
         }
+        .sheet(isPresented: $isTuning) {
+            TunerView(context: .tab(capo: document.capo))
+        }
     }
 
     private var midiExport: MidiExportFile {
@@ -156,7 +160,10 @@ struct ResultView: View {
                     recognitionMessage: model.recognitionMessage,
                     canEdit: model.canEditSongDetails,
                     isIdentifying: model.isIdentifyingSong,
-                    onEdit: { isEditingSong = true }
+                    onEdit: { isEditingSong = true },
+                    onIdentify: model.canIdentifySavedSong
+                        ? { model.identifySavedSong() }
+                        : nil
                 )
                 .padding(.bottom, 2)
             } else {
@@ -209,6 +216,9 @@ struct ResultView: View {
 
             voicePicker
                 .padding(.top, 2)
+
+            tuningAction
+                .padding(.top, 4)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
@@ -250,6 +260,47 @@ struct ResultView: View {
             .padding(.vertical, 8)
         }
         .background(Color(uiColor: .secondarySystemGroupedBackground))
+    }
+
+    /// Opens the tuner with this tab's capo in the target set. The tab itself is
+    /// not rebuilt; removing the capo is an explicit action in the tuner.
+    private var tuningAction: some View {
+        Button {
+            isTuning = true
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "tuningfork")
+                    .font(.headline)
+                    .foregroundStyle(.tint)
+                    .frame(width: 26)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Tune this tab")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Text(document.capo > 0
+                         ? "Standard tuning at capo \(document.capo) · sounding pitch"
+                         : "Standard tuning · open strings")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer(minLength: 0)
+
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(12)
+            .background(
+                Color(uiColor: .secondarySystemGroupedBackground),
+                in: RoundedRectangle(cornerRadius: 12)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Tune this tab")
+        .accessibilityHint("Opens the tuner at this tab's capo, using standard tuning")
     }
 
     private func chip(_ text: String, icon: String) -> some View {
