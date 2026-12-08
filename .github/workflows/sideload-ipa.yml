@@ -203,16 +203,34 @@ jobs:
         run: |
           set -euo pipefail
           base="https://github.com/${{ github.repository }}/releases/download/$RELEASE_TAG"
-          curl --fail --silent --show-error --location \
-            --retry 5 --retry-delay 3 --retry-all-errors \
-            "$base/$SOURCE_NAME" -o "$RUNNER_TEMP/published-$SOURCE_NAME"
-          download=$(jq -r '.apps[0].versions[0].downloadURL' "$RUNNER_TEMP/published-$SOURCE_NAME")
+          expected_asset="${{ steps.package.outputs.asset }}"
+          expected_build="${{ steps.package.outputs.build }}"
+          deadline=$((SECONDS + 180))
+          download=""
+          # A release download can serve a cached copy for a few seconds after
+          # an upload, so poll until the public source names this build.
+          while :; do
+            build=""
+            if curl --fail --silent --show-error --location \
+              --retry 3 --retry-delay 2 --retry-all-errors \
+              "$base/$SOURCE_NAME" -o "$RUNNER_TEMP/published-$SOURCE_NAME" 2>/dev/null; then
+              download=$(jq -r '.apps[0].versions[0].downloadURL // empty' "$RUNNER_TEMP/published-$SOURCE_NAME")
+              build=$(jq -r '.apps[0].versions[0].buildVersion // empty' "$RUNNER_TEMP/published-$SOURCE_NAME")
+              if [ "$download" = "$base/$expected_asset" ] && [ "$build" = "$expected_build" ]; then
+                break
+              fi
+              echo "waiting for the published source: build '$build', want '$expected_build'"
+            fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "error: the public source did not name build $expected_build within 180 seconds" >&2
+              cat "$RUNNER_TEMP/published-$SOURCE_NAME" >&2 || true
+              exit 1
+            fi
+            sleep 10
+          done
           size=$(jq -r '.apps[0].versions[0].size' "$RUNNER_TEMP/published-$SOURCE_NAME")
           sha=$(jq -r '.apps[0].versions[0].sha256' "$RUNNER_TEMP/published-$SOURCE_NAME")
-          build=$(jq -r '.apps[0].versions[0].buildVersion' "$RUNNER_TEMP/published-$SOURCE_NAME")
           bundle=$(jq -r '.apps[0].bundleIdentifier' "$RUNNER_TEMP/published-$SOURCE_NAME")
-          test "$download" = "$base/${{ steps.package.outputs.asset }}"
-          test "$build" = "${{ steps.package.outputs.build }}"
           test "$bundle" = com.oliverdoesshid.audiototab.sideload
           curl --fail --silent --show-error --location \
             --retry 5 --retry-delay 3 --retry-all-errors \

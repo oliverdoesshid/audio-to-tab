@@ -58,8 +58,10 @@ branches whenever app sources change, and on demand. It:
 5. on `main`, refuses to publish a build number lower than the one already
    published (a rebase can shorten history and would otherwise stop updates),
    uploads the workflow artifact first, then re-downloads the public source and
-   its IPA and compares the URL, bundle ID, build number, size and digest. A
-   broken or mismatched upload fails the job instead of reaching the phone.
+   its IPA and compares the URL, bundle ID, build number, size and digest. The
+   download is retried for up to three minutes, because release assets can serve
+   a cached copy just after an upload. A broken or mismatched upload fails the
+   job instead of reaching the phone.
 
 Branch runs stop after packaging: they upload the IPA as a workflow artifact and
 leave the release alone, so unmerged code can never be offered as an update.
