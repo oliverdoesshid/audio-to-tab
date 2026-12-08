@@ -18,7 +18,7 @@ const USAGE = `Usage: bun tools/appcast.mjs [--self-test] --version V --build N 
        [--bundle-id ID] [--min-os 17.0] [--date ISO8601] [--icon-url URL]
        [--name NAME] [--developer NAME] [--subtitle TEXT] [--description TEXT]
        [--source-id ID] [--tint #RRGGBB]
-       bun tools/appcast.mjs --next-build --commits N [--published M]`;
+       bun tools/appcast.mjs --next-build --commits N [--published M] [--assets NAMES]`;
 
 const DEFAULTS = {
   bundleId: 'com.oliverdoesshid.audiototab.sideload',
@@ -136,7 +136,20 @@ export function buildSourceDocument({
 // number covers a rebase, a history reset, a repository move or a recreated
 // workflow, where the commit count can fall behind the phone. One more than the
 // published number wins whenever the commit count cannot.
-export function nextBuildNumber({ commits, published = '' }) {
+// Per-build IPA names are the durable record of what already shipped. They are
+// read from the release, which is not cached like the appcast download, so a
+// stale appcast cannot make the number repeat a build and overwrite its IPA.
+export function highestBuildAsset(names = '') {
+  let highest = 0;
+  for (const raw of String(names).split(/\r?\n/)) {
+    const match = /^AudioToTabSideload-(\d+)\.ipa$/.exec(raw.trim());
+    if (!match) continue;
+    highest = Math.max(highest, Number(match[1]));
+  }
+  return highest;
+}
+
+export function nextBuildNumber({ commits, published = '', assets = '' }) {
   check(typeof commits === 'string' && /^\d+$/.test(commits) && Number(commits) > 0,
     `commits must be a positive integer string, got ${JSON.stringify(commits)}`);
   if (published !== '') {
@@ -145,7 +158,8 @@ export function nextBuildNumber({ commits, published = '' }) {
   }
   const base = Number(commits);
   const last = published === '' ? 0 : Number(published);
-  const value = Math.max(base, last + 1);
+  const shipped = highestBuildAsset(assets);
+  const value = Math.max(base, last + 1, shipped + 1);
   check(Number.isSafeInteger(value), 'the next build number is too large');
   return String(value);
 }
@@ -225,6 +239,10 @@ function selfTest() {
     [{ commits: '10', published: '15' }, '16', 'a shorter history'],
     [{ commits: '20', published: '15' }, '20', 'a longer history'],
     [{ commits: '2', published: '9' }, '10', 'a reset history'],
+    [{ commits: '10', assets: 'appcast.json\nAudioToTabSideload-20.ipa' }, '21', 'a shipped asset'],
+    [{ commits: '10', published: '20', assets: 'AudioToTabSideload-25.ipa' }, '26', 'a shipped asset above the source'],
+    [{ commits: '30', published: '20', assets: 'AudioToTabSideload-25.ipa' }, '30', 'a longer history above both'],
+    [{ commits: '10', published: '20', assets: 'notes.txt\nAudioToTabSideload-x.ipa' }, '21', 'names that are not builds'],
   ];
   for (const [input, expected, label] of nextBuilds) {
     check(nextBuildNumber(input) === expected,
@@ -263,6 +281,7 @@ function main() {
     console.log(nextBuildNumber({
       commits: args.commits,
       published: args.published ?? '',
+      assets: args.assets ?? '',
     }));
     return;
   }

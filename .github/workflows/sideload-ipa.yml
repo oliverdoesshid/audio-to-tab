@@ -26,6 +26,7 @@ on:
       - 'AudioToTab.xcodeproj/project.pbxproj'
       - 'project.yml'
       - 'tools/appcast.mjs'
+      - 'tools/check-tip.sh'
       - '.github/workflows/sideload-ipa.yml'
 
 permissions:
@@ -58,16 +59,7 @@ jobs:
       # that; a rerun of an older commit fails here.
       - name: Confirm tip of main
         if: github.ref == 'refs/heads/main'
-        run: |
-          set -euo pipefail
-          head=$(git rev-parse HEAD)
-          tip=$(git ls-remote origin refs/heads/main | cut -f1)
-          test -n "$tip"
-          if [ "$head" != "$tip" ]; then
-            echo "error: HEAD $head is not the tip of main ($tip); rerun the newest commit instead" >&2
-            exit 1
-          fi
-          echo "building the tip of main: $head"
+        run: bash tools/check-tip.sh
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -113,26 +105,11 @@ jobs:
           fi
           # The appcast download can be cached for a few seconds, so a stale
           # read could repeat a shipped build and overwrite its IPA. The
-          # per-build asset names are the durable record, so they are a second
-          # floor for the number.
-          asset_max=0
-          while IFS= read -r name; do
-            case "$name" in
-              AudioToTabSideload-*.ipa) ;;
-              *) continue ;;
-            esac
-            n=${name#AudioToTabSideload-}
-            n=${n%.ipa}
-            case "$n" in
-              ''|*[!0-9]*) continue ;;
-            esac
-            if [ "$n" -gt "$asset_max" ]; then asset_max=$n; fi
-          done <<< "$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' 2>/dev/null || true)"
-          if [ "$asset_max" -gt "${published:-0}" ]; then
-            published="$asset_max"
-          fi
+          # per-build asset names are the durable record, so the tool takes
+          # them as a second floor.
+          assets=$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' 2>/dev/null || true)
           value=$(bun tools/appcast.mjs --next-build \
-            --commits "$commits" --published "$published")
+            --commits "$commits" --published "$published" --assets "$assets")
           echo "value=$value" >> "$GITHUB_OUTPUT"
           echo "commit count $commits, published '${published:-none}', build number $value"
 
@@ -206,8 +183,8 @@ jobs:
 
       # Second guard: the build step stays above the published number, but a
       # source that was unreadable or cached there could still let a lower or
-      # equal number through. Re-check the tip, require a strictly newer number,
-      # and refuse to publish blind when the release already has a source.
+      # equal number through. Require a strictly newer number, and refuse to
+      # publish blind when the release state or its source cannot be read.
       - name: Check published build
         if: github.ref == 'refs/heads/main'
         env:
@@ -220,14 +197,38 @@ jobs:
             "$url" -o "$RUNNER_TEMP/current-$SOURCE_NAME"; then
             current=$(jq -r '.apps[0].versions[0].buildVersion // empty' "$RUNNER_TEMP/current-$SOURCE_NAME")
           fi
-          assets=$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' 2>/dev/null || true)
-          if printf '%s\n' "$assets" | grep -qx "$SOURCE_NAME" && [ -z "$current" ]; then
-            echo "error: the release has a source but it could not be read; refusing to publish blind" >&2
-            exit 1
+          status=$(curl --silent --show-error --output "$RUNNER_TEMP/release-$RELEASE_TAG.json" \
+            --write-out '%{http_code}' \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/${{ github.repository }}/releases/tags/$RELEASE_TAG")
+          case "$status" in
+            200) ;;
+            404)
+              if [ -n "$current" ]; then
+                echo "error: the release is missing but its source is readable; refusing to publish" >&2
+                exit 1
+              fi
+              echo "no published release yet"
+              exit 0
+              ;;
+            *)
+              echo "error: cannot read the release state (HTTP $status); refusing to publish blind" >&2
+              exit 1
+              ;;
+          esac
+          has_source=$(jq -r '.assets[].name' "$RUNNER_TEMP/release-$RELEASE_TAG.json" | grep -cx "$SOURCE_NAME" || true)
+          if [ "$has_source" -eq 0 ]; then
+            if [ -n "$current" ]; then
+              echo "error: the release has no source asset but its source is readable; refusing to publish" >&2
+              exit 1
+            fi
+            echo "the release has no source yet"
+            exit 0
           fi
           if [ -z "$current" ]; then
-            echo "no published source yet"
-            exit 0
+            echo "error: the release has a source but it could not be read; refusing to publish blind" >&2
+            exit 1
           fi
           new="${{ steps.buildnumber.outputs.value }}"
           if [ "$new" -le "$current" ]; then
@@ -286,12 +287,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          head=$(git rev-parse HEAD)
-          tip=$(git ls-remote origin refs/heads/main | cut -f1)
-          if [ "$head" != "$tip" ]; then
-            echo "error: main moved to $tip; this run is no longer the tip and must not publish" >&2
-            exit 1
-          fi
+          bash tools/check-tip.sh
           gh release upload "$RELEASE_TAG" \
             "$RUNNER_TEMP/$SOURCE_NAME" \
             --clobber

@@ -1959,6 +1959,7 @@ if (!readFileSync('docs/TUNER.md', 'utf8').includes('YIN reports confidence')
 for (const path of [
   'docs/UPDATES.md',
   'tools/appcast.mjs',
+  'tools/check-tip.sh',
   '.github/workflows/sideload-ipa.yml',
 ]) {
   if (!existsSync(path)) fail(`the sideload update path is missing ${path}`);
@@ -1976,7 +1977,7 @@ for (const needle of [
   'CURRENT_PROJECT_VERSION="${{ steps.buildnumber.outputs.value }}"',
   '--next-build',
   '--published',
-  'git ls-remote origin refs/heads/main',
+  'bash tools/check-tip.sh',
   "if: github.ref == 'refs/heads/main'",
   'Verify the published source',
   'Upload build artifact',
@@ -1999,22 +2000,21 @@ if (!sideloadWorkflow.includes('bun tools/appcast.mjs --next-build')) {
 }
 for (const [start, end, needles, message] of [
   ['- name: Confirm tip of main', '- name: Toolchain', [
-    'git ls-remote origin refs/heads/main',
-    'is not the tip of main',
+    'bash tools/check-tip.sh',
   ], 'the early tip check is missing'],
   ['- name: Build number', '- name: Build sideload app', [
     'buildVersion // empty',
     '--next-build',
     '--published',
-    'AudioToTabSideload-',
+    '--assets',
   ], 'the build number step must read the published build and pass it to the tool'],
   ['- name: Check published build', '- name: Upload IPA', [
-    '--json assets',
+    'api.github.com',
     'not newer than the published build',
     'refusing to publish blind',
   ], 'the publish guard must fail closed and require a newer build'],
   ['- name: Publish appcast', '- name: Verify the published source', [
-    'git ls-remote origin refs/heads/main',
+    'bash tools/check-tip.sh',
     'gh release upload',
   ], 'the source upload must re-check the tip before it moves'],
 ]) {
@@ -2034,6 +2034,10 @@ if (!sideloadWorkflow.includes('asset="$IPA_BASE-$build.ipa"')) {
 }
 if (!readFileSync('tools/appcast.mjs', 'utf8').includes('minOSVersion')) {
   fail('the appcast generator does not emit a SideStore version entry');
+}
+const tipCheck = readFileSync('tools/check-tip.sh', 'utf8');
+for (const needle of ['git fetch --quiet origin main', 'merge-base --is-ancestor', 'git diff --name-only']) {
+  if (!tipCheck.includes(needle)) fail(`the tip check is missing ${needle}`);
 }
 
 // ------------------------------------------------------------------ library

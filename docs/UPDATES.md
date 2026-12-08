@@ -59,13 +59,14 @@ branches whenever app sources change, and on demand. It:
    before packaging);
 4. generates `appcast.json` from the real version, build number, byte size and
    SHA-256, and uploads the workflow artifact;
-5. on `main`, publishes only from the tip of `main`. The number now rises above
-   the published build, so an old commit would otherwise ship stale code as an
-   update. The tip is checked once at the start and again immediately before
-   the source moves. A guard refuses a build that is not strictly newer than
-   the published one, and fails rather than publish blind when the release has
-   a source it cannot read. It then uploads the IPA and downloads that asset to
-   check the packaged size and digest;
+5. on `main`, publishes only from a commit that contains every source change on
+   `main`. The number now rises above the published build, so an old commit
+   would otherwise ship stale code as an update. A commit that only touches
+   files this workflow ignores can still publish. The check runs at the start
+   and again immediately before the source moves. A guard refuses a build that
+   is not strictly newer than the published one, and fails rather than publish
+   blind when the release state or its source cannot be read. It then uploads
+   the IPA and downloads that asset to check the packaged size and digest;
 6. uploads the source only once the IPA matches, then re-downloads the public
    source and IPA and compares the URL, bundle ID, build number, size and
    digest. Downloads are retried for up to three minutes, because release assets
