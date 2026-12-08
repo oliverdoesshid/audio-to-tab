@@ -247,7 +247,8 @@ function selfTest() {
     check(threw, `${label} must be rejected as an AppcastError`);
   }
 
-  const total = rejected.length + nextBuilds.length + badNext.length + 9;
+  // Ten checks above the tables, then every table entry.
+  const total = rejected.length + nextBuilds.length + badNext.length + 10;
   console.log(`PASS  appcast source: ${total} checks`);
 }
 

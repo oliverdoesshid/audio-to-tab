@@ -1998,16 +1998,25 @@ if (!sideloadWorkflow.includes('bun tools/appcast.mjs --next-build')) {
   fail('the sideload build number does not use the monotonic next-build rule');
 }
 for (const [start, end, needles, message] of [
+  ['- name: Confirm tip of main', '- name: Toolchain', [
+    'git ls-remote origin refs/heads/main',
+    'is not the tip of main',
+  ], 'the early tip check is missing'],
   ['- name: Build number', '- name: Build sideload app', [
     'buildVersion // empty',
     '--next-build',
     '--published',
+    'AudioToTabSideload-',
   ], 'the build number step must read the published build and pass it to the tool'],
   ['- name: Check published build', '- name: Upload IPA', [
-    'git ls-remote origin refs/heads/main',
     '--json assets',
     'not newer than the published build',
-  ], 'the publish guard must check the tip of main, fail closed, and require a newer build'],
+    'refusing to publish blind',
+  ], 'the publish guard must fail closed and require a newer build'],
+  ['- name: Publish appcast', '- name: Verify the published source', [
+    'git ls-remote origin refs/heads/main',
+    'gh release upload',
+  ], 'the source upload must re-check the tip before it moves'],
 ]) {
   const from = sideloadWorkflow.indexOf(start);
   const to = sideloadWorkflow.indexOf(end, from + start.length);

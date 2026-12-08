@@ -51,19 +51,21 @@ branches whenever app sources change, and on demand. It:
    published build number plus one. The run counter restarts if the workflow is
    renamed or recreated, and the commit count alone can stall after a rebase,
    a history reset or a move to another repository. Reading the published
-   source means the number still grows in those cases;
+   source means the number still grows in those cases. The highest per-build
+   IPA name in the release is a second floor, so a cached appcast cannot make
+   the number repeat a build that already shipped;
 3. zips `Payload/AudioToTabSideload.app` into `AudioToTabSideload-<build>.ipa`
    (the Python runtime and yt-dlp bundle must be present, or the job fails
    before packaging);
 4. generates `appcast.json` from the real version, build number, byte size and
    SHA-256, and uploads the workflow artifact;
-5. on `main`, publishes only from the tip of `main`: a rerun of an older commit
-   fails, because the number now rises above the published build and would
-   otherwise ship stale code as an update. A second guard re-checks the tip,
-   refuses a build that is not strictly newer than the published one, and
-   fails rather than publish blind when the release has a source it cannot
-   read. It then uploads the IPA and downloads that asset to check the packaged
-   size and digest;
+5. on `main`, publishes only from the tip of `main`. The number now rises above
+   the published build, so an old commit would otherwise ship stale code as an
+   update. The tip is checked once at the start and again immediately before
+   the source moves. A guard refuses a build that is not strictly newer than
+   the published one, and fails rather than publish blind when the release has
+   a source it cannot read. It then uploads the IPA and downloads that asset to
+   check the packaged size and digest;
 6. uploads the source only once the IPA matches, then re-downloads the public
    source and IPA and compares the URL, bundle ID, build number, size and
    digest. Downloads are retried for up to three minutes, because release assets
@@ -72,6 +74,16 @@ branches whenever app sources change, and on demand. It:
 
 Branch runs stop after packaging: they upload the IPA as a workflow artifact and
 leave the release alone, so unmerged code can never be offered as an update.
+
+Runs created before commit `7110b3c` carry an older workflow file without the
+tip check. Do not rerun them; start a new run from the current tip instead.
+
+If the guard stops publishing because the release lists a source it cannot
+read, upload a valid one and rerun the tip:
+
+```sh
+gh release upload sideload-latest appcast.json --clobber
+```
 
 The source document is validated by `tools/appcast.mjs`, which rejects a
 non-HTTPS or non-`.ipa` download URL, a zero size, a malformed digest, or a
