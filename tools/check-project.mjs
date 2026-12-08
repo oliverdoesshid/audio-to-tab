@@ -1976,6 +1976,7 @@ for (const needle of [
   'CURRENT_PROJECT_VERSION="${{ steps.buildnumber.outputs.value }}"',
   '--next-build',
   '--published',
+  'git ls-remote origin refs/heads/main',
   "if: github.ref == 'refs/heads/main'",
   'Verify the published source',
   'Upload build artifact',
@@ -1995,6 +1996,29 @@ if (!sideloadWorkflow.includes('fetch-depth: 0')) {
 }
 if (!sideloadWorkflow.includes('bun tools/appcast.mjs --next-build')) {
   fail('the sideload build number does not use the monotonic next-build rule');
+}
+for (const [start, end, needles, message] of [
+  ['- name: Build number', '- name: Build sideload app', [
+    'buildVersion // empty',
+    '--next-build',
+    '--published',
+  ], 'the build number step must read the published build and pass it to the tool'],
+  ['- name: Check published build', '- name: Upload IPA', [
+    'git ls-remote origin refs/heads/main',
+    '--json assets',
+    'not newer than the published build',
+  ], 'the publish guard must check the tip of main, fail closed, and require a newer build'],
+]) {
+  const from = sideloadWorkflow.indexOf(start);
+  const to = sideloadWorkflow.indexOf(end, from + start.length);
+  if (from < 0 || to < 0) fail(`the sideload workflow is missing the ${start.slice(9)} step`);
+  const step = sideloadWorkflow.slice(from, to);
+  for (const needle of needles) {
+    if (!step.includes(needle)) fail(`${message}: missing ${needle}`);
+  }
+}
+if (sideloadWorkflow.includes('value=$count')) {
+  fail('the sideload build number still publishes the raw commit count');
 }
 if (!sideloadWorkflow.includes('asset="$IPA_BASE-$build.ipa"')) {
   fail('the sideload IPA is not published under a per-build asset name');

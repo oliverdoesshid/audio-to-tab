@@ -47,11 +47,27 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 45
     steps:
-      # Full history: the build number is the commit count, and a shallow clone
-      # would report 1 for every run.
+      # Full history: the commit count is the floor for the build number, and a
+      # shallow clone would report 1 for every run.
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+
+      # The number now rises above the published build, so an old commit would
+      # otherwise publish stale code as an update. Only the tip of main may do
+      # that; a rerun of an older commit fails here.
+      - name: Confirm tip of main
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          head=$(git rev-parse HEAD)
+          tip=$(git ls-remote origin refs/heads/main | cut -f1)
+          test -n "$tip"
+          if [ "$head" != "$tip" ]; then
+            echo "error: HEAD $head is not the tip of main ($tip); rerun the newest commit instead" >&2
+            exit 1
+          fi
+          echo "building the tip of main: $head"
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -166,26 +182,40 @@ jobs:
           path: ${{ runner.temp }}/${{ steps.package.outputs.asset }}
           if-no-files-found: error
 
-      # Second guard: the build step already stays above the published number,
-      # but a source that was unreadable there could still let a lower number
-      # through. Equal is allowed for a rebuild of the same commit.
+      # Second guard: the build step stays above the published number, but a
+      # source that was unreadable or cached there could still let a lower or
+      # equal number through. Re-check the tip, require a strictly newer number,
+      # and refuse to publish blind when the release already has a source.
       - name: Check published build
         if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          head=$(git rev-parse HEAD)
+          tip=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$head" != "$tip" ]; then
+            echo "error: main moved to $tip; this run is no longer the tip and must not publish" >&2
+            exit 1
+          fi
           url="https://github.com/${{ github.repository }}/releases/download/$RELEASE_TAG/$SOURCE_NAME"
           current=""
           if curl --fail --silent --location --retry 3 --retry-delay 2 \
             "$url" -o "$RUNNER_TEMP/current-$SOURCE_NAME"; then
             current=$(jq -r '.apps[0].versions[0].buildVersion // empty' "$RUNNER_TEMP/current-$SOURCE_NAME")
           fi
+          assets=$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' 2>/dev/null || true)
+          if printf '%s\n' "$assets" | grep -qx "$SOURCE_NAME" && [ -z "$current" ]; then
+            echo "error: the release has a source but it could not be read; refusing to publish blind" >&2
+            exit 1
+          fi
           if [ -z "$current" ]; then
             echo "no published source yet"
             exit 0
           fi
           new="${{ steps.buildnumber.outputs.value }}"
-          if [ "$new" -lt "$current" ]; then
-            echo "error: build $new is older than the published build $current; refusing to publish" >&2
+          if [ "$new" -le "$current" ]; then
+            echo "error: build $new is not newer than the published build $current; refusing to publish" >&2
             exit 1
           fi
           echo "published build $current; publishing $new"
