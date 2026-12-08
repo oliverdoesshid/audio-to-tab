@@ -41,10 +41,12 @@ struct YouTubeExtractorTests {
         try expect(download.fileURL.pathExtension == "m4a", "the downloaded extension was lost")
         try expect(FileManager.default.fileExists(atPath: download.fileURL.path),
                    "the downloaded audio is missing")
-        try expect(captured.value == download.fileURL.deletingLastPathComponent(),
+        try expect(sameFile(captured.value, download.fileURL.deletingLastPathComponent()),
                    "the fake runner did not receive the extractor's folder")
-        try expect(download.fileURL.deletingLastPathComponent().deletingLastPathComponent() == root,
-                   "the download escaped the test's folder root")
+        try expect(
+            sameFile(download.fileURL.deletingLastPathComponent().deletingLastPathComponent(), root),
+            "the download escaped the test's folder root"
+        )
     }
 
     /// The extractor must forward yt-dlp's progress lines instead of leaving
@@ -174,7 +176,7 @@ struct YouTubeExtractorTests {
         guard let folder = probe.folder.value else {
             throw TestFailure("the fake runner did not report its output folder")
         }
-        try expect(folder.deletingLastPathComponent() == root,
+        try expect(sameFile(folder.deletingLastPathComponent(), root),
                    "the download escaped the test's folder root")
         try expectNoFiles(in: root)
         try expect(probe.downloadJobID.value != nil, "the download job had no id")
@@ -220,7 +222,7 @@ struct YouTubeExtractorTests {
         guard let folder = captured.value else {
             throw TestFailure("the fake runner did not report its output folder")
         }
-        try expect(folder.deletingLastPathComponent() == root,
+        try expect(sameFile(folder.deletingLastPathComponent(), root),
                    "the download escaped the test's folder root")
         try expectNoFiles(in: root)
     }
@@ -255,7 +257,7 @@ struct YouTubeExtractorTests {
         guard let folder = captured.value else {
             throw TestFailure("the fake runner did not report its output folder")
         }
-        try expect(folder.deletingLastPathComponent() == root,
+        try expect(sameFile(folder.deletingLastPathComponent(), root),
                    "the download escaped the test's folder root")
         try expectNoFiles(in: root)
     }
@@ -399,6 +401,16 @@ struct YouTubeExtractorTests {
             try await Task.sleep(nanoseconds: 10_000_000)
         }
         throw TestFailure(message)
+    }
+
+    /// macOS reports the temporary directory as /var/... while directory
+    /// enumeration can hand back /private/var/..., and a directory URL may
+    /// carry a trailing slash. Compare resolved file paths so those
+    /// representations cannot fail an otherwise-correct folder.
+    private static func sameFile(_ lhs: URL?, _ rhs: URL) -> Bool {
+        guard let lhs else { return false }
+        return lhs.resolvingSymlinksInPath().standardizedFileURL.path
+            == rhs.resolvingSymlinksInPath().standardizedFileURL.path
     }
 
     private static func expect(_ condition: Bool, _ message: String) throws {
