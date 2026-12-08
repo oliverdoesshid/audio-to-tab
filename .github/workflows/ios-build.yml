@@ -245,6 +245,7 @@ jobs:
           set -o pipefail
           xcodebuild -project AudioToTab.xcodeproj -target AudioToTab \
             $BUILD_FLAGS \
+            SYMROOT="$RUNNER_TEMP/build" \
             IPHONEOS_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET" \
             build 2>&1 | tee build.log
 
