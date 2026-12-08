@@ -178,9 +178,10 @@ jobs:
           fi
           echo "published build $current; publishing $new"
 
-      # Branch builds stop here: they exist to prove a change compiles, not to
-      # move the phone onto unmerged code.
-      - name: Publish rolling release
+      # The IPA goes up first and is checked by URL, so a truncated or wrong
+      # upload can never be advertised: the source moves only after the bytes
+      # match what the job packaged.
+      - name: Upload IPA
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -192,6 +193,41 @@ jobs:
               --notes "Unsigned free-account build. Install with SideStore, which signs it with your own Apple ID."
           gh release upload "$RELEASE_TAG" \
             "$RUNNER_TEMP/${{ steps.package.outputs.asset }}" \
+            --clobber
+
+      - name: Verify the uploaded IPA
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          url="https://github.com/${{ github.repository }}/releases/download/$RELEASE_TAG/${{ steps.package.outputs.asset }}"
+          deadline=$((SECONDS + 180))
+          while :; do
+            if curl --fail --silent --show-error --location \
+              --retry 3 --retry-delay 2 --retry-all-errors \
+              "$url" -o "$RUNNER_TEMP/uploaded.ipa" 2>/dev/null; then
+              if [ "$(stat -f%z "$RUNNER_TEMP/uploaded.ipa")" = "${{ steps.package.outputs.size }}" ] \
+                && [ "$(shasum -a 256 "$RUNNER_TEMP/uploaded.ipa" | cut -d' ' -f1)" = "${{ steps.package.outputs.sha256 }}" ]; then
+                echo "uploaded IPA matches its size and digest"
+                break
+              fi
+              echo "the uploaded IPA does not match yet"
+            fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "error: the uploaded IPA did not match within 180 seconds" >&2
+              exit 1
+            fi
+            sleep 10
+          done
+
+      # Branch builds stop here: they exist to prove a change compiles, not to
+      # move the phone onto unmerged code.
+      - name: Publish appcast
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload "$RELEASE_TAG" \
             "$RUNNER_TEMP/$SOURCE_NAME" \
             --clobber
 

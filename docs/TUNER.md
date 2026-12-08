@@ -164,6 +164,7 @@ share extension, ShazamKit, or the network.
 ## Verification
 
 The pure detector has a compiled test at `Tests/PitchDetectorTests.swift`. CI
+compiles and runs it on every push and every branch run, not just locally. It
 generates sine tones at all six standard open-string frequencies, checks the
 detected frequency in cents, confirms string matching and note labels, checks a
 harmonic-rich low E, and rejects silence. It also checks that Drop D lowers only
@@ -209,7 +210,8 @@ flight, so the gauge never judges one tuning's pitch against another tuning's
 target. A manual string choice follows its string number into the new tuning;
 automatic mode retargets through the lock as new readings arrive.
 
-Device checks are listed as U1–U12 in [DEVICE-SMOKE.md](DEVICE-SMOKE.md). Until
+Device checks are listed as U1–U12 in [DEVICE-SMOKE.md](DEVICE-SMOKE.md), and
+D1–D2 cover installing and updating the free sideload build. Until
 those pass on a signed build, the live path, custom editor, Drop C/B tuning and
 the result's capo-tuner action are source-checked and pure-tested but **not
 device-verified**.

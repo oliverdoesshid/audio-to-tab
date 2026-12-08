@@ -1978,6 +1978,8 @@ for (const needle of [
   'Verify the published source',
   'Upload build artifact',
   'Check published build',
+  'Verify the uploaded IPA',
+  'Publish appcast',
 ]) {
   if (!sideloadWorkflow.includes(needle)) {
     fail(`the sideload IPA workflow is missing ${needle}`);

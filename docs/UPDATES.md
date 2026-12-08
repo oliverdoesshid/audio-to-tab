@@ -54,14 +54,16 @@ branches whenever app sources change, and on demand. It:
    (the Python runtime and yt-dlp bundle must be present, or the job fails
    before packaging);
 4. generates `appcast.json` from the real version, build number, byte size and
-   SHA-256, and uploads the IPA and the source to the `sideload-latest` release;
-5. on `main`, refuses to publish a build number lower than the one already
-   published (a rebase can shorten history and would otherwise stop updates),
-   uploads the workflow artifact first, then re-downloads the public source and
-   its IPA and compares the URL, bundle ID, build number, size and digest. The
-   download is retried for up to three minutes, because release assets can serve
-   a cached copy just after an upload. A broken or mismatched upload fails the
-   job instead of reaching the phone.
+   SHA-256, and uploads the workflow artifact;
+5. on `main`, refuses a build number lower than the one already published (a
+   rebase can shorten history and would otherwise stop updates), uploads the
+   IPA, then downloads that asset and checks it against the packaged size and
+   digest;
+6. uploads the source only once the IPA matches, then re-downloads the public
+   source and IPA and compares the URL, bundle ID, build number, size and
+   digest. Downloads are retried for up to three minutes, because release assets
+   can serve a cached copy just after an upload. A wrong IPA is never
+   advertised.
 
 Branch runs stop after packaging: they upload the IPA as a workflow artifact and
 leave the release alone, so unmerged code can never be offered as an update.
