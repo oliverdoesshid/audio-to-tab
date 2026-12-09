@@ -10,6 +10,7 @@ paths=(
   Shared
   Config
   AudioToTab.xcodeproj/project.pbxproj
+  AudioToTab.xcodeproj/project.xcworkspace
   project.yml
   tools/appcast.mjs
   tools/check-tip.sh

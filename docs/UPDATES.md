@@ -43,7 +43,7 @@ This is the **free-account** build, not the TestFlight app:
 ## How the build is produced
 
 `.github/workflows/sideload-ipa.yml` runs on `main` and on `ci/sideload-*`
-branches whenever app sources change, and on demand. It:
+branches whenever app sources or a package pin change, and on demand. It:
 
 1. resolves the `ytdlp-apple` package and builds `AudioToTabSideload` for
    `iphoneos` in Release with signing disabled;
