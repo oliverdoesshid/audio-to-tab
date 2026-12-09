@@ -86,33 +86,49 @@ enum TabBackupArchive {
             ))
         }
 
-        let headerLength = UInt64(magic.count + 4)
-        var offset = headerLength
-        var manifestFiles: [Manifest.File] = []
-        for item in prepared {
-            manifestFiles.append(Manifest.File(
-                path: item.file.path,
-                offset: offset,
-                length: item.length,
-                crc32: item.crc32
-            ))
-            offset += item.length
+        // The manifest holds the payload offsets, and its own length decides
+        // where the payload starts. Encode until the length stops changing; a
+        // number in the JSON can change the length, so one pass is not enough.
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let createdAt = Date().timeIntervalSince1970
+        var manifestData = Data()
+        var manifestLength = 0
+        var settled = false
+        for _ in 0..<8 {
+            let payloadStart = UInt64(magic.count + 4 + manifestLength)
+            var offset = payloadStart
+            var manifestFiles: [Manifest.File] = []
+            for item in prepared {
+                manifestFiles.append(Manifest.File(
+                    path: item.file.path,
+                    offset: offset,
+                    length: item.length,
+                    crc32: item.crc32
+                ))
+                offset += item.length
+            }
+            let encoded: Data
+            do {
+                encoded = try encoder.encode(Manifest(
+                    format: currentFormat,
+                    createdAt: createdAt,
+                    files: manifestFiles
+                ))
+            } catch {
+                throw TabBackupError.io(error.localizedDescription)
+            }
+            guard encoded.count <= maxManifestBytes else { throw TabBackupError.tooLarge }
+            manifestData = encoded
+            if encoded.count == manifestLength {
+                settled = true
+                break
+            }
+            manifestLength = encoded.count
         }
-
-        let manifest = Manifest(
-            format: currentFormat,
-            createdAt: Date().timeIntervalSince1970,
-            files: manifestFiles
-        )
-        let manifestData: Data
-        do {
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.sortedKeys]
-            manifestData = try encoder.encode(manifest)
-        } catch {
-            throw TabBackupError.io(error.localizedDescription)
+        guard settled else {
+            throw TabBackupError.io("The backup index could not be sized.")
         }
-        guard manifestData.count <= maxManifestBytes else { throw TabBackupError.tooLarge }
 
         let temporary = url.appendingPathExtension("tmp")
         try? FileManager.default.removeItem(at: temporary)
