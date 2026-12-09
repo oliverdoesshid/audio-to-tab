@@ -120,6 +120,8 @@
 		FB8E2BE01A9CE887A9026DB1 /* MicrophonePermission.swift in Sources */ = {isa = PBXBuildFile; fileRef = A25776F99F457D64B7C71002 /* MicrophonePermission.swift */; };
 		71C0A1B2C3D4E5F60718293A /* SideloadStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71C0A1B2C3D4E5F60718293B /* SideloadStatus.swift */; };
 		71C0A1B2C3D4E5F60718293C /* SideloadStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71C0A1B2C3D4E5F60718293B /* SideloadStatus.swift */; };
+		8D51B7A2C4E6F8091A2B3C4E /* SideloadStatusCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D51B7A2C4E6F8091A2B3C4D /* SideloadStatusCard.swift */; };
+		8D51B7A2C4E6F8091A2B3C4F /* SideloadStatusCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D51B7A2C4E6F8091A2B3C4D /* SideloadStatusCard.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -206,6 +208,7 @@
 		F2F7CD57016C5C028E0EB380 /* ChordDiagramView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChordDiagramView.swift; sourceTree = "<group>"; };
 		FAEEE6F78040578E878B048C /* SongDetailsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SongDetailsView.swift; sourceTree = "<group>"; };
 		71C0A1B2C3D4E5F60718293B /* SideloadStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SideloadStatus.swift; sourceTree = "<group>"; };
+		8D51B7A2C4E6F8091A2B3C4D /* SideloadStatusCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SideloadStatusCard.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -398,6 +401,7 @@
 				7B9F7F322A0FDD98439FF9AA /* HomeView.swift */,
 				6113CCF96D8C7ADC2714F62C /* ImportLinkView.swift */,
 				EC37A107C070999550C6111D /* ResultView.swift */,
+				8D51B7A2C4E6F8091A2B3C4D /* SideloadStatusCard.swift */,
 				FAEEE6F78040578E878B048C /* SongDetailsView.swift */,
 				8CE9E7E0551B289C8441261B /* TimeText.swift */,
 				74384BFA6580166A575AC8D4 /* TunerView.swift */,
@@ -590,6 +594,7 @@
 				60450A96BA76D4D8B15B8201 /* Fretboard.swift in Sources */,
 				1E18B487082D8BA0E4A634C5 /* GuitarTuner.swift in Sources */,
 				EA1CA46EE3B28517D9A1A0B3 /* HomeView.swift in Sources */,
+				8D51B7A2C4E6F8091A2B3C4E /* SideloadStatusCard.swift in Sources */,
 				8B63945769C786B5DB68DC07 /* ImportLinkView.swift in Sources */,
 				0F96C6CCD157E283814893AC /* MelodyExtractor.swift in Sources */,
 				72CC1F298C5B4B1E72D19745 /* MicrophonePermission.swift in Sources */,
@@ -656,6 +661,7 @@
 				B7377EB2B914BE07F63AB8DA /* Fretboard.swift in Sources */,
 				D4E8937C5FEB0462B695F3A3 /* GuitarTuner.swift in Sources */,
 				AFED35D2DA69049E252FBFF2 /* HomeView.swift in Sources */,
+				8D51B7A2C4E6F8091A2B3C4F /* SideloadStatusCard.swift in Sources */,
 				E6CD941676847ADACA862603 /* ImportLinkView.swift in Sources */,
 				995F2357BF47C5121E6B3367 /* MelodyExtractor.swift in Sources */,
 				FB8E2BE01A9CE887A9026DB1 /* MicrophonePermission.swift in Sources */,

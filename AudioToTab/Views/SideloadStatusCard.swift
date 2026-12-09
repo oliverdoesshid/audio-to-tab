@@ -1,0 +1,113 @@
+import SwiftUI
+
+/// Home's sideload notice. It shows the installed build, a newer published
+/// build and the days left on the SideStore signature. Only the sideload
+/// bundle carries the source URL, so no other build shows this card.
+struct SideloadStatusCard: View {
+    let status: SideloadStatus
+
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Text("SIDELOAD BUILD")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .kerning(0.8)
+                Spacer(minLength: 0)
+                Text(status.installedLabel)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+
+            updateLine
+            signatureLine
+
+            if status.needsAttention {
+                Button {
+                    if let url = URL(string: "sidestore://") {
+                        openURL(url)
+                    }
+                } label: {
+                    Label("Open SideStore", systemImage: "arrow.triangle.2.circlepath")
+                        .font(.subheadline.weight(.semibold))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .accessibilityHint("Opens SideStore to refresh the app or install the update")
+            }
+        }
+        .padding(16)
+        .background(
+            Color(uiColor: .secondarySystemGroupedBackground),
+            in: RoundedRectangle(cornerRadius: 18)
+        )
+    }
+
+    @ViewBuilder
+    private var updateLine: some View {
+        switch status.update {
+        case .checking:
+            Text("Checking for a newer build…")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        case .available(let latest):
+            warningLine(
+                "Update available: \(latest.version) (\(latest.build)). Open SideStore to install it.",
+                icon: "arrow.down.circle.fill"
+            )
+        case .current:
+            Text("This is the newest published build.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        case .unknown:
+            Text("Could not check for a newer build.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private var signatureLine: some View {
+        switch status.signature {
+        case .daysLeft(let days) where days <= SideloadStatus.expiryWarningDays:
+            warningLine(
+                "Signature ends in \(dayCount(days)). Open SideStore and refresh.",
+                icon: "exclamationmark.triangle.fill"
+            )
+        case .daysLeft(let days):
+            Text("SideStore signature: \(dayCount(days)) left.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        case .expired:
+            warningLine(
+                "The SideStore signature has ended. Open SideStore and refresh.",
+                icon: "exclamationmark.triangle.fill"
+            )
+        case .unknown:
+            Text("Signature days unavailable.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    /// The icon carries the warning colour; the text stays primary so it keeps
+    /// its contrast on the light card.
+    private func warningLine(_ text: String, icon: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: icon)
+                .font(.footnote)
+                .foregroundStyle(.orange)
+                .accessibilityHidden(true)
+            Text(text)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func dayCount(_ days: Int) -> String {
+        days == 1 ? "1 day" : "\(days) days"
+    }
+}

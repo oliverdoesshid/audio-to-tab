@@ -2,7 +2,6 @@ import Foundation
 
 /// One published build from the SideStore source.
 struct AppcastBuild: Equatable {
-    let bundleIdentifier: String?
     let version: String
     let build: Int
 }
@@ -38,7 +37,6 @@ enum AppcastBuildParser {
             throw AppcastBuildError.malformed
         }
         return AppcastBuild(
-            bundleIdentifier: app.bundleIdentifier,
             version: version.version,
             build: build
         )
@@ -162,6 +160,24 @@ struct SideloadStatus: Equatable {
             update: update,
             signature: signature(expiresAt: expiresAt, now: now)
         )
+    }
+
+    /// Keeps the last answered update line when a refresh cannot reach the
+    /// source, so a known warning does not disappear on a bad network.
+    static func merging(previous: SideloadStatus?, refreshed: SideloadStatus) -> SideloadStatus {
+        guard let previous else { return refreshed }
+        guard case .unknown = refreshed.update else { return refreshed }
+        switch previous.update {
+        case .available, .current:
+            return SideloadStatus(
+                installedVersion: refreshed.installedVersion,
+                installedBuild: refreshed.installedBuild,
+                update: previous.update,
+                signature: refreshed.signature
+            )
+        case .checking, .unknown:
+            return refreshed
+        }
     }
 
     /// The local half of the notice, shown before the source answers.

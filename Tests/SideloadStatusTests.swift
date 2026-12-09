@@ -20,8 +20,6 @@ struct SideloadStatusTests {
         let latest = try AppcastBuildParser.latest(from: appcast)
         try expect(latest.build == 23, "the newest build number must parse")
         try expect(latest.version == "1.0", "the marketing version must parse")
-        try expect(latest.bundleIdentifier == "com.oliverdoesshid.audiototab.sideload",
-                   "the source bundle identifier must parse")
 
         _ = try AppcastBuildParser.latest(
             from: appcast,
@@ -96,6 +94,24 @@ struct SideloadStatusTests {
         }
         try expect(!pending.isUpdateAvailable, "a pending check is not an available update")
         try expect(pending.isExpiryWarning, "the local half must warn without a network result")
+
+        let kept = SideloadStatus.merging(previous: newer, refreshed: offline)
+        try expect(kept.isUpdateAvailable, "a failed refresh must keep a known update warning")
+        if case .available(let keptBuild) = kept.update {
+            try expect(keptBuild.build == 23, "the kept warning must name the same build")
+        } else {
+            throw TestFailure("a kept warning must stay available")
+        }
+        let cleared = SideloadStatus.merging(previous: newer, refreshed: same)
+        try expect(!cleared.isUpdateAvailable, "a fresh current answer must clear the old warning")
+        let firstFailed = SideloadStatus.merging(previous: nil, refreshed: offline)
+        if case .unknown = firstFailed.update {} else {
+            throw TestFailure("a first failed check must read as unknown")
+        }
+        let checkingFailed = SideloadStatus.merging(previous: pending, refreshed: offline)
+        if case .unknown = checkingFailed.update {} else {
+            throw TestFailure("a failed first check must stop checking")
+        }
 
         try expect(SideloadStatus.daysLeft(until: now.addingTimeInterval(6.2 * 86_400), now: now) == 7,
                    "6.2 days must round up to 7")

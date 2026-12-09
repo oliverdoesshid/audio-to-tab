@@ -2046,8 +2046,18 @@ const sideloadPlist = readFileSync('Config/AudioToTab-Sideload-Info.plist', 'utf
 if (!sideloadPlist.includes('SideloadAppcastURL') || !sideloadPlist.includes(appcastURL)) {
   fail('the sideload Info.plist has no usable appcast URL');
 }
-if (!readFileSync('project.yml', 'utf8').includes(appcastURL)) {
+const projectYml = readFileSync('project.yml', 'utf8');
+if (!projectYml.includes(appcastURL)) {
   fail('project.yml must carry the same appcast URL as the sideload Info.plist');
+}
+if (readFileSync('Config/AudioToTab-Info.plist', 'utf8').includes('SideloadAppcastURL')) {
+  fail('the normal Info.plist must not carry the sideload appcast URL');
+}
+if ((projectYml.match(/SideloadAppcastURL/g) || []).length !== 1) {
+  fail('project.yml must set SideloadAppcastURL on the sideload target only');
+}
+if (!readFileSync('AudioToTab/Views/SideloadStatusCard.swift', 'utf8').includes('Open SideStore')) {
+  fail('the sideload card has no SideStore action');
 }
 if (!readFileSync('.github/workflows/ios-build.yml', 'utf8').includes('Tests/SideloadStatusTests.swift')) {
   fail('CI does not compile the sideload update notice tests');
