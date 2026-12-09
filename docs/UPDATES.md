@@ -81,8 +81,10 @@ line turns orange and offers **Open SideStore**.
 Branch runs stop after packaging: they upload the IPA as a workflow artifact and
 leave the release alone, so unmerged code can never be offered as an update.
 
-Runs created before commit `7110b3c` carry an older workflow file without the
-tip check. Do not rerun them; start a new run from the current tip instead.
+Sideload runs created before commit `7110b3c` were deleted. Their workflow file
+had no tip check, so a rerun could have published stale code. Every remaining
+run has the check: a `main` rerun can publish only when its commit already
+contains every sideload build input on `main`.
 
 If the guard stops publishing because the release lists a source it cannot
 read, upload a valid one and rerun the tip:
