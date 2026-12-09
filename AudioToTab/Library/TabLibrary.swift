@@ -422,7 +422,8 @@ actor TabLibrary {
             let folder = root.appendingPathComponent(summary.id.uuidString, isDirectory: true)
             let tabURL = folder.appendingPathComponent(Self.tabFileName)
             guard let saved = try? readSavedTab(at: tabURL),
-                  isBareFileName(saved.audioFile)
+                  isBareFileName(saved.audioFile),
+                  saved.audioFile != Self.tabFileName
             else {
                 skipped += 1
                 continue
@@ -442,7 +443,10 @@ actor TabLibrary {
                 path: "\(prefix)/\(saved.audioFile)",
                 sourceURL: audioURL
             ))
-            if let artwork = saved.song.artworkFile, isBareFileName(artwork) {
+            if let artwork = saved.song.artworkFile,
+               isBareFileName(artwork),
+               artwork != Self.tabFileName,
+               artwork != saved.audioFile {
                 let artworkURL = folder.appendingPathComponent(artwork)
                 if FileManager.default.fileExists(atPath: artworkURL.path) {
                     files.append(TabBackupFile(
@@ -530,6 +534,7 @@ actor TabLibrary {
             }
             guard saved.id == id,
                   isBareFileName(saved.audioFile),
+                  saved.audioFile != Self.tabFileName,
                   let audioMember = files[saved.audioFile]
             else {
                 failed += 1
@@ -541,7 +546,10 @@ actor TabLibrary {
                 saved.audioFile: audioMember,
             ]
             if let artwork = saved.song.artworkFile {
-                guard isBareFileName(artwork) else {
+                guard isBareFileName(artwork),
+                      artwork != Self.tabFileName,
+                      artwork != saved.audioFile
+                else {
                     failed += 1
                     continue
                 }

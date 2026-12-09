@@ -134,6 +134,19 @@ jobs:
             -o "$RUNNER_TEMP/tab-backup-tests"
           "$RUNNER_TEMP/tab-backup-tests"
 
+      - name: Tab library backup
+        run: |
+          set -o pipefail
+          swiftc -parse-as-library AudioToTab/Library/TabBackup.swift \
+            AudioToTab/Library/TabLibrary.swift \
+            AudioToTab/Library/SavedTab.swift \
+            AudioToTab/Song/SongMetadata.swift \
+            AudioToTab/Analysis/NoteEvent.swift \
+            Tests/Support/TabLibraryTestStubs.swift \
+            Tests/TabLibraryBackupTests.swift \
+            -o "$RUNNER_TEMP/tab-library-backup-tests"
+          "$RUNNER_TEMP/tab-library-backup-tests"
+
       - name: Build
         run: |
           set -o pipefail

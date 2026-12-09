@@ -2068,6 +2068,12 @@ if (!readFileSync('AudioToTab/Views/BackupCard.swift', 'utf8').includes('Export'
 if (!readFileSync('.github/workflows/ios-build.yml', 'utf8').includes('Tests/TabBackupTests.swift')) {
   fail('CI does not compile the tab backup tests');
 }
+if (!readFileSync('.github/workflows/ios-build.yml', 'utf8').includes('Tests/TabLibraryBackupTests.swift')) {
+  fail('CI does not compile the tab library backup tests');
+}
+if (!readFileSync('AudioToTab/Library/TabLibrary.swift', 'utf8').includes('saved.audioFile != Self.tabFileName')) {
+  fail('the tab backup import can collide with tab.json');
+}
 if (!readFileSync('.github/workflows/ios-build.yml', 'utf8').includes('Tests/SideloadStatusTests.swift')) {
   fail('CI does not compile the sideload update notice tests');
 }
