@@ -2041,8 +2041,13 @@ if (!readFileSync('AudioToTab/Views/HomeView.swift', 'utf8').includes('SideloadS
 if (!readFileSync('AudioToTab/App/SideloadStatus.swift', 'utf8').includes('expiryWarningDays = 2')) {
   fail('the sideload notice does not keep the two-day expiry warning');
 }
-if (!readFileSync('Config/AudioToTab-Sideload-Info.plist', 'utf8').includes('SideloadAppcastURL')) {
-  fail('the sideload Info.plist has no appcast URL');
+const appcastURL = 'https://github.com/oliverdoesshid/audio-to-tab/releases/download/sideload-latest/appcast.json';
+const sideloadPlist = readFileSync('Config/AudioToTab-Sideload-Info.plist', 'utf8');
+if (!sideloadPlist.includes('SideloadAppcastURL') || !sideloadPlist.includes(appcastURL)) {
+  fail('the sideload Info.plist has no usable appcast URL');
+}
+if (!readFileSync('project.yml', 'utf8').includes(appcastURL)) {
+  fail('project.yml must carry the same appcast URL as the sideload Info.plist');
 }
 if (!readFileSync('.github/workflows/ios-build.yml', 'utf8').includes('Tests/SideloadStatusTests.swift')) {
   fail('CI does not compile the sideload update notice tests');

@@ -15,13 +15,25 @@ struct SideloadStatusTests {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
 
         let appcast = Data("""
-        {"apps":[{"versions":[{"version":"1.0","buildVersion":"23","downloadURL":"https://example.com/AudioToTabSideload-23.ipa"}]}]}
+        {"apps":[{"bundleIdentifier":"com.oliverdoesshid.audiototab.sideload","versions":[{"version":"1.0","buildVersion":"23","downloadURL":"https://example.com/AudioToTabSideload-23.ipa"}]}]}
         """.utf8)
         let latest = try AppcastBuildParser.latest(from: appcast)
         try expect(latest.build == 23, "the newest build number must parse")
         try expect(latest.version == "1.0", "the marketing version must parse")
-        try expect(latest.downloadURL?.lastPathComponent == "AudioToTabSideload-23.ipa",
-                   "the IPA URL must parse")
+        try expect(latest.bundleIdentifier == "com.oliverdoesshid.audiototab.sideload",
+                   "the source bundle identifier must parse")
+
+        _ = try AppcastBuildParser.latest(
+            from: appcast,
+            expecting: "com.oliverdoesshid.audiototab.sideload"
+        )
+        var mismatched = false
+        do {
+            _ = try AppcastBuildParser.latest(from: appcast, expecting: "com.example.other")
+        } catch {
+            mismatched = true
+        }
+        try expect(mismatched, "a source for another bundle must be rejected")
 
         for (json, label) in [
             ("{\"apps\":[]}", "an empty app list"),
@@ -73,6 +85,18 @@ struct SideloadStatusTests {
             throw TestFailure("a failed fetch must read as unknown")
         }
 
+        let pending = SideloadStatus.checking(
+            installedVersion: "1.0",
+            installedBuild: 23,
+            expiresAt: now.addingTimeInterval(86_400),
+            now: now
+        )
+        if case .checking = pending.update {} else {
+            throw TestFailure("the local half must read as checking")
+        }
+        try expect(!pending.isUpdateAvailable, "a pending check is not an available update")
+        try expect(pending.isExpiryWarning, "the local half must warn without a network result")
+
         try expect(SideloadStatus.daysLeft(until: now.addingTimeInterval(6.2 * 86_400), now: now) == 7,
                    "6.2 days must round up to 7")
         try expect(SideloadStatus.daysLeft(until: now.addingTimeInterval(2 * 86_400), now: now) == 2,
@@ -116,6 +140,11 @@ struct SideloadStatusTests {
         }
         try expect(expired.isExpiryWarning, "an expired signature must warn")
 
+        try testEmbeddedProfile(now: now)
+        try testSideloadOnlyGate(now: now)
+    }
+
+    private static func testEmbeddedProfile(now: Date) throws {
         let expiry = now.addingTimeInterval(4 * 86_400)
         let plist = try PropertyListSerialization.data(
             fromPropertyList: ["ExpirationDate": expiry, "Name": "Audio to Tab"],
@@ -142,10 +171,67 @@ struct SideloadStatusTests {
                    "a profile without ExpirationDate must not invent an expiry")
     }
 
+    /// The notice must appear only for the sideload bundle, which is the only
+    /// one that carries the source URL.
+    private static func testSideloadOnlyGate(now: Date) throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("SideloadStatusTests-\(UUID().uuidString)")
+        let sideload = root.appendingPathComponent("sideload")
+        let plain = root.appendingPathComponent("plain")
+        try FileManager.default.createDirectory(at: sideload, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: plain, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        try writeInfo([
+            "CFBundleIdentifier": "com.oliverdoesshid.audiototab.sideload",
+            "CFBundleShortVersionString": "1.0",
+            "CFBundleVersion": "23",
+            "SideloadAppcastURL": "https://example.com/appcast.json",
+        ], to: sideload)
+        try writeInfo([
+            "CFBundleIdentifier": "com.oliverdoesshid.audiototab",
+            "CFBundleShortVersionString": "1.0",
+            "CFBundleVersion": "23",
+        ], to: plain)
+
+        let sideloadBundle = try require(Bundle(url: sideload), "a sideload bundle must load")
+        try expect(SideloadStatusLoader.appcastURL(in: sideloadBundle) != nil,
+                   "a sideload bundle must expose the source")
+        let installed = SideloadStatusLoader.installed(in: sideloadBundle)
+        try expect(installed.version == "1.0" && installed.build == 23,
+                   "the installed version and build must come from the bundle")
+        try expect(SideloadStatusLoader.pending(in: sideloadBundle, now: now) != nil,
+                   "a sideload bundle must show the notice before the source answers")
+
+        let plainBundle = try require(Bundle(url: plain), "a plain bundle must load")
+        try expect(SideloadStatusLoader.appcastURL(in: plainBundle) == nil,
+                   "a bundle without the key must have no source")
+        try expect(SideloadStatusLoader.pending(in: plainBundle, now: now) == nil,
+                   "a TestFlight bundle must not show the notice")
+    }
+
+    private static func writeInfo(_ info: [String: Any], to directory: URL) throws {
+        let data = try PropertyListSerialization.data(
+            fromPropertyList: info,
+            format: .xml,
+            options: 0
+        )
+        let contents = directory.appendingPathComponent("Contents")
+        try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+        try data.write(to: contents.appendingPathComponent("Info.plist"))
+    }
+
     private static func expect(_ condition: Bool, _ message: String) throws {
         if !condition {
             throw TestFailure(message)
         }
+    }
+
+    private static func require<T>(_ value: T?, _ message: String) throws -> T {
+        guard let value else {
+            throw TestFailure(message)
+        }
+        return value
     }
 
     private struct TestFailure: Error, CustomStringConvertible {

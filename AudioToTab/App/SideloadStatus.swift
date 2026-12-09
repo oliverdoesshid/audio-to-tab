@@ -2,36 +2,45 @@ import Foundation
 
 /// One published build from the SideStore source.
 struct AppcastBuild: Equatable {
+    let bundleIdentifier: String?
     let version: String
     let build: Int
-    let downloadURL: URL?
 }
 
 enum AppcastBuildError: Error {
     case malformed
     case noVersions
+    case bundleMismatch
 }
 
 enum AppcastBuildParser {
     /// Reads the first app and its first version. The source generator writes
     /// exactly one of each, newest first, and SideStore reads the same entry.
-    static func latest(from data: Data) throws -> AppcastBuild {
+    /// When `bundleIdentifier` is given, the source must describe that app, so
+    /// a moved or redirected source cannot advertise another app's build.
+    static func latest(
+        from data: Data,
+        expecting bundleIdentifier: String? = nil
+    ) throws -> AppcastBuild {
         let source: Source
         do {
             source = try JSONDecoder().decode(Source.self, from: data)
         } catch {
             throw AppcastBuildError.malformed
         }
-        guard let version = source.apps.first?.versions.first else {
+        guard let app = source.apps.first, let version = app.versions.first else {
             throw AppcastBuildError.noVersions
+        }
+        if let expected = bundleIdentifier, app.bundleIdentifier != expected {
+            throw AppcastBuildError.bundleMismatch
         }
         guard let build = Int(version.buildVersion), build > 0 else {
             throw AppcastBuildError.malformed
         }
         return AppcastBuild(
+            bundleIdentifier: app.bundleIdentifier,
             version: version.version,
-            build: build,
-            downloadURL: version.downloadURL.flatMap(URL.init(string:))
+            build: build
         )
     }
 
@@ -40,13 +49,13 @@ enum AppcastBuildParser {
     }
 
     private struct Entry: Decodable {
+        let bundleIdentifier: String?
         let versions: [Version]
     }
 
     private struct Version: Decodable {
         let version: String
         let buildVersion: String
-        let downloadURL: String?
     }
 }
 
@@ -79,6 +88,8 @@ enum ProvisioningProfile {
 
 struct SideloadStatus: Equatable {
     enum Update: Equatable {
+        /// The installed facts are shown; the source has not answered yet.
+        case checking
         case available(AppcastBuild)
         case current
         case unknown
@@ -145,21 +156,34 @@ struct SideloadStatus: Equatable {
             update = Update.unknown
         }
 
-        let signature: Signature
-        if let expiresAt {
-            signature = expiresAt > now
-                ? Signature.daysLeft(daysLeft(until: expiresAt, now: now))
-                : Signature.expired
-        } else {
-            signature = Signature.unknown
-        }
-
         return SideloadStatus(
             installedVersion: installedVersion,
             installedBuild: installedBuild,
             update: update,
-            signature: signature
+            signature: signature(expiresAt: expiresAt, now: now)
         )
+    }
+
+    /// The local half of the notice, shown before the source answers.
+    static func checking(
+        installedVersion: String,
+        installedBuild: Int,
+        expiresAt: Date?,
+        now: Date
+    ) -> SideloadStatus {
+        SideloadStatus(
+            installedVersion: installedVersion,
+            installedBuild: installedBuild,
+            update: Update.checking,
+            signature: signature(expiresAt: expiresAt, now: now)
+        )
+    }
+
+    private static func signature(expiresAt: Date?, now: Date) -> Signature {
+        guard let expiresAt else { return Signature.unknown }
+        return expiresAt > now
+            ? Signature.daysLeft(daysLeft(until: expiresAt, now: now))
+            : Signature.expired
     }
 }
 
@@ -180,8 +204,20 @@ enum SideloadStatusLoader {
         return (version, Int(rawBuild) ?? 0)
     }
 
-    /// Returns nil for builds without a source URL, so the notice stays out of
-    /// the TestFlight and App Store screens.
+    /// Local facts only, so Home can show the version and the signature days
+    /// while the source is still being read. Nil when the bundle has no source
+    /// URL, so TestFlight and App Store builds never show the notice.
+    static func pending(in bundle: Bundle = .main, now: Date = Date()) -> SideloadStatus? {
+        guard appcastURL(in: bundle) != nil else { return nil }
+        let installed = installed(in: bundle)
+        return SideloadStatus.checking(
+            installedVersion: installed.version,
+            installedBuild: installed.build,
+            expiresAt: ProvisioningProfile.embeddedExpiration(in: bundle),
+            now: now
+        )
+    }
+
     static func load(
         bundle: Bundle = .main,
         session: URLSession = .shared,
@@ -189,7 +225,8 @@ enum SideloadStatusLoader {
     ) async -> SideloadStatus? {
         guard let url = appcastURL(in: bundle) else { return nil }
         let installed = installed(in: bundle)
-        let latest = await fetch(url: url, session: session)
+        let identifier = bundle.object(forInfoDictionaryKey: "CFBundleIdentifier") as? String
+        let latest = await fetch(url: url, bundleIdentifier: identifier, session: session)
         return SideloadStatus.evaluate(
             installedVersion: installed.version,
             installedBuild: installed.build,
@@ -199,7 +236,11 @@ enum SideloadStatusLoader {
         )
     }
 
-    private static func fetch(url: URL, session: URLSession) async -> AppcastBuild? {
+    private static func fetch(
+        url: URL,
+        bundleIdentifier: String?,
+        session: URLSession
+    ) async -> AppcastBuild? {
         var request = URLRequest(url: url)
         request.timeoutInterval = 15
         request.cachePolicy = .reloadIgnoringLocalCacheData
@@ -208,7 +249,7 @@ enum SideloadStatusLoader {
             guard let http = response as? HTTPURLResponse,
                   (200..<300).contains(http.statusCode)
             else { return nil }
-            return try AppcastBuildParser.latest(from: data)
+            return try AppcastBuildParser.latest(from: data, expecting: bundleIdentifier)
         } catch {
             return nil
         }

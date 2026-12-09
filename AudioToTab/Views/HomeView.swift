@@ -103,7 +103,14 @@ struct HomeView: View {
     }
 
     private func refreshSideloadStatus() async {
-        sideloadStatus = await SideloadStatusLoader.load()
+        guard let pending = SideloadStatusLoader.pending() else {
+            sideloadStatus = nil
+            return
+        }
+        // Show the installed version and signature days at once; the source
+        // only fills in the update line.
+        sideloadStatus = pending
+        sideloadStatus = await SideloadStatusLoader.load() ?? pending
     }
 
     /// Only the sideload build carries a source URL, so this card is absent
@@ -148,6 +155,10 @@ struct HomeView: View {
     @ViewBuilder
     private func updateLine(_ status: SideloadStatus) -> some View {
         switch status.update {
+        case .checking:
+            Text("Checking for a newer build…")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         case .available(let latest):
             Text("Update available: \(latest.version) (\(latest.build)). Open SideStore to install it.")
                 .font(.footnote.weight(.medium))
