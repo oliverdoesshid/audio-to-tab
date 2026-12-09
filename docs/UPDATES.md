@@ -82,9 +82,9 @@ Branch runs stop after packaging: they upload the IPA as a workflow artifact and
 leave the release alone, so unmerged code can never be offered as an update.
 
 Sideload runs created before commit `7110b3c` were deleted. Their workflow file
-had no tip check, so a rerun could have published stale code. Every remaining
-run has the check: a `main` rerun can publish only when its commit already
-contains every sideload build input on `main`.
+had no tip check, so a rerun could have published stale code. A remaining run
+checks only the build inputs its own commit watched; after a package-pin change,
+start a new run from the tip instead of rerunning an older one.
 
 If the guard stops publishing because the release lists a source it cannot
 read, upload a valid one and rerun the tip:
