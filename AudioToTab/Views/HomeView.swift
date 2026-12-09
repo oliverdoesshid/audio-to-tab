@@ -107,6 +107,7 @@ struct HomeView: View {
     private func refreshSideloadStatus() async {
         guard let local = SideloadStatusLoader.pending() else {
             sideloadStatus = nil
+            await SignatureReminderScheduler.shared.refresh()
             return
         }
         sideloadRefresh &+= 1
@@ -115,6 +116,8 @@ struct HomeView: View {
             // The installed build and the signature days need no network.
             sideloadStatus = local
         }
+        // The card keeps the day count; these notices cover the app being closed.
+        await SignatureReminderScheduler.shared.refresh()
         guard let refreshed = await SideloadStatusLoader.load() else { return }
         // A newer refresh owns the state; do not let an older response win.
         guard generation == sideloadRefresh else { return }

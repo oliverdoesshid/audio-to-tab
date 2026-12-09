@@ -203,6 +203,39 @@ struct SideloadStatus: Equatable {
     }
 }
 
+/// A local notice before the embedded SideStore profile expires. The Home card
+/// still shows the current day count; these reminders only add system notices.
+struct SignatureReminder: Equatable {
+    static let twoDayID = "com.oliverdoesshid.audiototab.sideload.signature.2-days"
+    static let oneDayID = "com.oliverdoesshid.audiototab.sideload.signature.1-day"
+    static let identifiers = [twoDayID, oneDayID]
+
+    let id: String
+    let daysBefore: Int
+    let fireDate: Date
+    let title: String
+    let body: String
+
+    /// Two days and one day before expiry. A date that is already past is
+    /// skipped, so opening the app late still schedules the remaining warning.
+    static func reminders(expiresAt: Date, now: Date) -> [SignatureReminder] {
+        var reminders: [SignatureReminder] = []
+        for (daysBefore, id) in [(2, twoDayID), (1, oneDayID)] {
+            let fireDate = expiresAt.addingTimeInterval(-Double(daysBefore) * 86_400)
+            guard fireDate > now else { continue }
+            let dayText = daysBefore == 1 ? "1 day" : "\(daysBefore) days"
+            reminders.append(SignatureReminder(
+                id: id,
+                daysBefore: daysBefore,
+                fireDate: fireDate,
+                title: "SideStore signature ends in \(dayText)",
+                body: "Open SideStore and refresh Audio to Tab before the app stops opening."
+            ))
+        }
+        return reminders
+    }
+}
+
 enum SideloadStatusLoader {
     static let appcastKey = "SideloadAppcastURL"
 

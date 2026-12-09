@@ -122,6 +122,8 @@
 		71C0A1B2C3D4E5F60718293C /* SideloadStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71C0A1B2C3D4E5F60718293B /* SideloadStatus.swift */; };
 		8D51B7A2C4E6F8091A2B3C4E /* SideloadStatusCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D51B7A2C4E6F8091A2B3C4D /* SideloadStatusCard.swift */; };
 		8D51B7A2C4E6F8091A2B3C4F /* SideloadStatusCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D51B7A2C4E6F8091A2B3C4D /* SideloadStatusCard.swift */; };
+		B7E4C1A9D2F6483095A1C7E3 /* SignatureReminderScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E4C1A9D2F6483095A1C7E2 /* SignatureReminderScheduler.swift */; };
+		B7E4C1A9D2F6483095A1C7E4 /* SignatureReminderScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E4C1A9D2F6483095A1C7E2 /* SignatureReminderScheduler.swift */; };
 		9E2C4A6B8D0F1A3C5E7B9D22 /* TabBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E2C4A6B8D0F1A3C5E7B9D21 /* TabBackup.swift */; };
 		9E2C4A6B8D0F1A3C5E7B9D23 /* TabBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E2C4A6B8D0F1A3C5E7B9D21 /* TabBackup.swift */; };
 		9E2C4A6B8D0F1A3C5E7B9D25 /* BackupCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E2C4A6B8D0F1A3C5E7B9D24 /* BackupCard.swift */; };
@@ -213,6 +215,7 @@
 		FAEEE6F78040578E878B048C /* SongDetailsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SongDetailsView.swift; sourceTree = "<group>"; };
 		71C0A1B2C3D4E5F60718293B /* SideloadStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SideloadStatus.swift; sourceTree = "<group>"; };
 		8D51B7A2C4E6F8091A2B3C4D /* SideloadStatusCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SideloadStatusCard.swift; sourceTree = "<group>"; };
+		B7E4C1A9D2F6483095A1C7E2 /* SignatureReminderScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignatureReminderScheduler.swift; sourceTree = "<group>"; };
 		9E2C4A6B8D0F1A3C5E7B9D21 /* TabBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabBackup.swift; sourceTree = "<group>"; };
 		9E2C4A6B8D0F1A3C5E7B9D24 /* BackupCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupCard.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -236,6 +239,7 @@
 				5B71489E1BE31E63BB53CFA6 /* AudioToTabApp.swift */,
 				A4E1C7D2B9F0438A9C1D2E3F /* ExternalImportActivation.swift */,
 				71C0A1B2C3D4E5F60718293B /* SideloadStatus.swift */,
+				B7E4C1A9D2F6483095A1C7E2 /* SignatureReminderScheduler.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -620,6 +624,7 @@
 				8AC98E64F8FE3097F3E67AC8 /* SavedTab.swift in Sources */,
 				381BF8418D9C7F9B7B5B8A58 /* ShareInbox.swift in Sources */,
 				71C0A1B2C3D4E5F60718293A /* SideloadStatus.swift in Sources */,
+				B7E4C1A9D2F6483095A1C7E3 /* SignatureReminderScheduler.swift in Sources */,
 				ED2AC61020BE9DB0E07297D3 /* SongArtwork.swift in Sources */,
 				A79974EED954C29FD4D997BC /* SongDetailsView.swift in Sources */,
 				F0384990185A9507D8C097A1 /* SongMetadata.swift in Sources */,
@@ -689,6 +694,7 @@
 				1B26CFAD73DCD2201A539C48 /* SavedTab.swift in Sources */,
 				0BCDEA557AA57E3410F00222 /* ShareInbox.swift in Sources */,
 				71C0A1B2C3D4E5F60718293C /* SideloadStatus.swift in Sources */,
+				B7E4C1A9D2F6483095A1C7E4 /* SignatureReminderScheduler.swift in Sources */,
 				D2AF252F78728B641DA299B1 /* SongArtwork.swift in Sources */,
 				9ADD08D9C18B6FAFD28360B8 /* SongDetailsView.swift in Sources */,
 				AAA8951AD4E2976D2058B232 /* SongMetadata.swift in Sources */,

@@ -5,7 +5,7 @@ struct SideloadStatusTests {
     static func main() {
         do {
             try run()
-            print("PASS  sideload update notice: appcast, installed version, signature days and warnings")
+            print("PASS  sideload update notice: appcast, installed version, signature days, reminders and warnings")
         } catch {
             fatalError("Sideload status tests failed: \(error)")
         }
@@ -157,6 +157,7 @@ struct SideloadStatusTests {
         try expect(expired.isExpiryWarning, "an expired signature must warn")
 
         try testEmbeddedProfile(now: now)
+        try testSignatureReminders(now: now)
         try testSideloadOnlyGate(now: now)
     }
 
@@ -185,6 +186,58 @@ struct SideloadStatusTests {
         )
         try expect(ProvisioningProfile.expirationDate(from: withoutExpiry) == nil,
                    "a profile without ExpirationDate must not invent an expiry")
+    }
+
+    private static func testSignatureReminders(now: Date) throws {
+        let expiry = now.addingTimeInterval(7 * 86_400)
+        let reminders = SignatureReminder.reminders(expiresAt: expiry, now: now)
+        try expect(reminders.count == 2, "a seven-day signature must schedule two reminders")
+        try expect(reminders[0].id == SignatureReminder.twoDayID,
+                   "the first reminder must be the two-day one")
+        try expect(reminders[0].daysBefore == 2, "the first reminder must be two days before expiry")
+        try expect(
+            abs(reminders[0].fireDate.timeIntervalSince(expiry.addingTimeInterval(-2 * 86_400))) < 0.001,
+            "the two-day reminder must fire two days before expiry"
+        )
+        try expect(reminders[1].id == SignatureReminder.oneDayID,
+                   "the second reminder must be the one-day one")
+        try expect(reminders[1].daysBefore == 1, "the second reminder must be one day before expiry")
+        try expect(
+            abs(reminders[1].fireDate.timeIntervalSince(expiry.addingTimeInterval(-86_400))) < 0.001,
+            "the one-day reminder must fire one day before expiry"
+        )
+        try expect(reminders[0].title.contains("2 days"), "the two-day title must name two days")
+        try expect(reminders[1].title.contains("1 day"), "the one-day title must name one day")
+        try expect(
+            reminders.allSatisfy { $0.body.contains("Open SideStore") },
+            "each reminder must say how to refresh"
+        )
+
+        let late = SignatureReminder.reminders(
+            expiresAt: now.addingTimeInterval(1.5 * 86_400),
+            now: now
+        )
+        try expect(late.count == 1 && late[0].id == SignatureReminder.oneDayID,
+                   "after the two-day point only the one-day reminder remains")
+        try expect(
+            abs(late[0].fireDate.timeIntervalSince(now.addingTimeInterval(0.5 * 86_400))) < 0.001,
+            "the remaining reminder must keep the exact expiry offset"
+        )
+
+        let exact = SignatureReminder.reminders(
+            expiresAt: now.addingTimeInterval(2 * 86_400),
+            now: now
+        )
+        try expect(exact.count == 1 && exact[0].id == SignatureReminder.oneDayID,
+                   "a reminder at the current instant must not be scheduled")
+
+        let expired = SignatureReminder.reminders(
+            expiresAt: now.addingTimeInterval(-60),
+            now: now
+        )
+        try expect(expired.isEmpty, "an expired signature must not schedule reminders")
+        try expect(Set(SignatureReminder.identifiers).count == 2,
+                   "the two reminder identifiers must be distinct")
     }
 
     /// The notice must appear only for the sideload bundle, which is the only
