@@ -2,16 +2,16 @@ import Foundation
 
 @main
 struct SideloadStatusTests {
-    static func main() {
+    static func main() async {
         do {
-            try run()
+            try await run()
             print("PASS  sideload update notice: appcast, installed version, signature days, reminders and warnings")
         } catch {
             fatalError("Sideload status tests failed: \(error)")
         }
     }
 
-    private static func run() throws {
+    private static func run() async throws {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
 
         let appcast = Data("""
@@ -158,6 +158,7 @@ struct SideloadStatusTests {
 
         try testEmbeddedProfile(now: now)
         try testSignatureReminders(now: now)
+        try await testAppcastFetch(now: now)
         try testSideloadOnlyGate(now: now)
     }
 
@@ -238,6 +239,67 @@ struct SideloadStatusTests {
         try expect(expired.isEmpty, "an expired signature must not schedule reminders")
         try expect(Set(SignatureReminder.identifiers).count == 2,
                    "the two reminder identifiers must be distinct")
+    }
+
+    /// Exercises the real URLSession loader with a URLProtocol stub, so no
+    /// request reaches the network.
+    private static func testAppcastFetch(now: Date) async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppcastFetchTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        try writeInfo([
+            "CFBundleIdentifier": "com.oliverdoesshid.audiototab.sideload",
+            "CFBundleShortVersionString": "1.0",
+            "CFBundleVersion": "9",
+            "SideloadAppcastURL": "https://example.com/appcast.json",
+        ], to: root)
+        let bundle = try require(Bundle(url: root), "a bundle must load")
+
+        let appcast = Data("""
+        {"apps":[{"bundleIdentifier":"com.oliverdoesshid.audiototab.sideload","versions":[{"version":"1.0","buildVersion":"23","downloadURL":"https://example.com/AudioToTabSideload-23.ipa"}]}]}
+        """.utf8)
+
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer {
+            StubURLProtocol.handler = nil
+            session.invalidateAndCancel()
+        }
+
+        StubURLProtocol.handler = { _ in (200, appcast) }
+        let success = try require(
+            await SideloadStatusLoader.load(bundle: bundle, session: session, now: now),
+            "a 200 response must produce a status"
+        )
+        try expect(success.isUpdateAvailable, "a 200 response must expose the newer build")
+        if case .available(let latest) = success.update {
+            try expect(latest.build == 23, "the fetched build must be carried through")
+        } else {
+            throw TestFailure("a 200 response must read as an available update")
+        }
+
+        StubURLProtocol.handler = { _ in (500, Data()) }
+        let bad = try require(
+            await SideloadStatusLoader.load(bundle: bundle, session: session, now: now),
+            "a bad status must still produce a local status"
+        )
+        if case .unknown = bad.update {} else {
+            throw TestFailure("a 500 response must read as unknown")
+        }
+        try expect(!bad.isUpdateAvailable, "a 500 response must not report an update")
+
+        StubURLProtocol.handler = { _ in throw URLError(.timedOut) }
+        let timeout = try require(
+            await SideloadStatusLoader.load(bundle: bundle, session: session, now: now),
+            "a timeout must still produce a local status"
+        )
+        if case .unknown = timeout.update {} else {
+            throw TestFailure("a timeout must read as unknown")
+        }
+        try expect(!timeout.isUpdateAvailable, "a timeout must not report an update")
     }
 
     /// The notice must appear only for the sideload bundle, which is the only
@@ -329,4 +391,38 @@ struct SideloadStatusTests {
 
         var description: String { message }
     }
+}
+
+private final class StubURLProtocol: URLProtocol {
+    static var handler: ((URLRequest) throws -> (Int, Data))?
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        guard let handler = Self.handler else {
+            client?.urlProtocol(self, didFailWithError: URLError(.unknown))
+            return
+        }
+        do {
+            let (status, data) = try handler(request)
+            guard let url = request.url,
+                  let response = HTTPURLResponse(
+                    url: url,
+                    statusCode: status,
+                    httpVersion: "HTTP/1.1",
+                    headerFields: ["Content-Type": "application/json"]
+                  ) else {
+                client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+                return
+            }
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: data)
+            client?.urlProtocolDidFinishLoading(self)
+        } catch {
+            client?.urlProtocol(self, didFailWithError: error)
+        }
+    }
+
+    override func stopLoading() {}
 }
