@@ -54,7 +54,7 @@ struct TabLibraryBackupTests {
         try expect(imported.failed == 0, "a valid backup must not fail")
         try expect(imported.listing.tabs.count == 1, "the imported tab must be listed")
 
-        let loaded = try await libraryB.load(saved.tab.id)
+        let loaded = try await libraryB.load(saved.tab.saved.id)
         let copiedAudio = try Data(contentsOf: loaded.audioURL)
         try expect(copiedAudio == audioBytes, "the audio must survive the round trip")
         try expect(loaded.saved.song.title == "Backup Test", "the song details must survive")
