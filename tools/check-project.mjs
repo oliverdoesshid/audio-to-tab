@@ -2066,6 +2066,9 @@ const tipCheck = readFileSync('tools/check-tip.sh', 'utf8');
 for (const needle of ['git fetch --quiet origin main', 'merge-base --is-ancestor', 'git diff --name-only']) {
   if (!tipCheck.includes(needle)) fail(`the tip check is missing ${needle}`);
 }
+if (!readFileSync('.github/workflows/ios-build.yml', 'utf8').includes('Tests/check-tip-test.sh')) {
+  fail('CI does not run the sideload tip check test');
+}
 
 // The push trigger and the tip gate must watch the same build inputs. A path
 // added to one and missed by the other can skip a rebuild or publish stale code.

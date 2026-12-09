@@ -309,6 +309,9 @@ jobs:
           bun tools/appcast.mjs --self-test
           bun tools/roundtrip/bench.mjs --self-test
 
+      - name: Sideload tip check
+        run: bash Tests/check-tip-test.sh
+
   secrets:
     name: Secret history scan
     runs-on: ubuntu-latest
