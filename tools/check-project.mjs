@@ -2067,6 +2067,51 @@ for (const needle of ['git fetch --quiet origin main', 'merge-base --is-ancestor
   if (!tipCheck.includes(needle)) fail(`the tip check is missing ${needle}`);
 }
 
+// The push trigger and the tip gate must watch the same build inputs. A path
+// added to one and missed by the other can skip a rebuild or publish stale code.
+const pushPaths = [];
+{
+  const lines = sideloadWorkflow.split('\n');
+  const start = lines.findIndex((line) => line.trim() === 'paths:');
+  if (start < 0) {
+    fail('the sideload workflow has no push path list');
+  } else {
+    for (let i = start + 1; i < lines.length; i += 1) {
+      const item = lines[i].match(/^\s{6}- '([^']+)'\s*$/);
+      if (item) {
+        pushPaths.push(item[1]);
+        continue;
+      }
+      if (lines[i].trim() === '') continue;
+      break;
+    }
+    if (pushPaths.length === 0) fail('the sideload workflow push path list is empty');
+  }
+}
+
+const tipPaths = [];
+{
+  const match = tipCheck.match(/paths=\(\r?\n([\s\S]*?)\r?\n\)/);
+  if (!match) {
+    fail('tools/check-tip.sh has no build-input list');
+  } else {
+    for (const line of match[1].split('\n')) {
+      const input = line.trim();
+      if (input) tipPaths.push(input);
+    }
+  }
+}
+
+const watchedInputs = pushPaths.map((path) => path.replace(/\/\*\*$/, '')).sort();
+const guardedInputs = tipPaths.map((path) => path.replace(/\/\*\*$/, '')).sort();
+if (watchedInputs.join('\n') !== guardedInputs.join('\n')) {
+  fail(
+    'the sideload trigger paths and check-tip.sh build inputs differ:\n' +
+      `  trigger: ${watchedInputs.join(', ')}\n` +
+      `  tip check: ${guardedInputs.join(', ')}`,
+  );
+}
+
 // ------------------------------------------------------------------ library
 
 const librarySource = readFileSync('AudioToTab/Library/TabLibrary.swift', 'utf8');
