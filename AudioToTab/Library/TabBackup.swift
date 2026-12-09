@@ -162,14 +162,18 @@ enum TabBackupArchive {
             throw TabBackupError.io(error.localizedDescription)
         }
 
-        return manifestFiles.map {
-            TabBackupMember(
-                path: $0.path,
-                offset: $0.offset,
-                length: $0.length,
-                crc32: $0.crc32
-            )
+        var offset = UInt64(magic.count + 4 + manifestLength)
+        var members: [TabBackupMember] = []
+        for item in prepared {
+            members.append(TabBackupMember(
+                path: item.file.path,
+                offset: offset,
+                length: item.length,
+                crc32: item.crc32
+            ))
+            offset += item.length
         }
+        return members
     }
 
     static func members(in url: URL) throws -> [TabBackupMember] {
