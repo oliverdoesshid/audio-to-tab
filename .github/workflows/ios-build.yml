@@ -126,6 +126,14 @@ jobs:
             -o "$RUNNER_TEMP/sideload-status-tests"
           "$RUNNER_TEMP/sideload-status-tests"
 
+      - name: Tab backup archive
+        run: |
+          set -o pipefail
+          swiftc -parse-as-library AudioToTab/Library/TabBackup.swift \
+            Tests/TabBackupTests.swift \
+            -o "$RUNNER_TEMP/tab-backup-tests"
+          "$RUNNER_TEMP/tab-backup-tests"
+
       - name: Build
         run: |
           set -o pipefail

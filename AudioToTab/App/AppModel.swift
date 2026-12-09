@@ -129,6 +129,8 @@ final class AppModel {
     private var wasPlayingBeforeScrub = false
     private(set) var recentTabs: [SavedTabSummary] = []
     private(set) var libraryError: String?
+    private(set) var backupMessage: String?
+    private(set) var isBackingUp = false
     private var libraryRevision = 0
 
     /// What the app knows about the song behind the tab on screen. Recognition
@@ -1104,6 +1106,57 @@ final class AppModel {
             recentTabs.sort { $0.createdAt > $1.createdAt }
             libraryError = error.localizedDescription
         }
+    }
+
+    // MARK: - Backup
+
+    /// Writes every saved tab and its audio to one file for the share sheet.
+    /// Returns nil when nothing could be written; the card shows the reason.
+    func exportBackup() async -> URL? {
+        guard !isBackingUp else { return nil }
+        isBackingUp = true
+        defer { isBackingUp = false }
+        do {
+            let result = try await library.exportBackup(to: FileManager.default.temporaryDirectory)
+            if result.skippedCount > 0 {
+                backupMessage = "Exported \(result.tabCount) tabs. \(result.skippedCount) could not be read."
+            }
+            return result.url
+        } catch {
+            backupMessage = error.localizedDescription
+            return nil
+        }
+    }
+
+    /// Adds the tabs in a backup that are not already in the library.
+    func importBackup(from url: URL) async {
+        guard !isBackingUp else { return }
+        isBackingUp = true
+        defer { isBackingUp = false }
+        let access = url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let result = try await library.importBackup(from: url)
+            libraryRevision += 1
+            apply(result.listing)
+            var parts = ["Imported \(result.imported) \(result.imported == 1 ? "tab" : "tabs")."]
+            if result.skippedExisting > 0 {
+                parts.append("\(result.skippedExisting) already here.")
+            }
+            if result.skippedFull > 0 {
+                parts.append("\(result.skippedFull) did not fit.")
+            }
+            if result.failed > 0 {
+                parts.append("\(result.failed) could not be read.")
+            }
+            backupMessage = parts.joined(separator: " ")
+        } catch {
+            backupMessage = error.localizedDescription
+        }
+    }
+
+    func dismissBackupMessage() {
+        backupMessage = nil
     }
 
     /// Rebuilds a saved tab from its raw note events and reopens its source audio.

@@ -27,6 +27,25 @@ struct TabLibrarySaveResult: Sendable {
     let warning: String?
 }
 
+/// The result of an export. `skippedCount` counts tabs whose record or audio
+/// could not be read; they are left out rather than written half-complete.
+struct TabBackupExport: Sendable {
+    let url: URL
+    let tabCount: Int
+    let skippedCount: Int
+    let byteCount: Int64
+}
+
+/// The result of an import. Tabs that already exist, do not fit the cap, or
+/// cannot be read are counted separately.
+struct TabBackupImport: Sendable {
+    let imported: Int
+    let skippedExisting: Int
+    let skippedFull: Int
+    let failed: Int
+    let listing: TabLibraryListing
+}
+
 /// On-device storage for finished tabs and their source audio.
 ///
 /// Each tab is a folder under Application Support/Tabs containing a versioned
@@ -387,6 +406,199 @@ actor TabLibrary {
         }
     }
 
+    // MARK: - Backup
+
+    /// Writes every readable tab and its audio into one file. A tab whose
+    /// record or audio cannot be read is skipped and counted, never written
+    /// half-complete.
+    func exportBackup(to directory: URL) throws -> TabBackupExport {
+        try ensureRoot()
+        let listing = try list()
+        var files: [TabBackupFile] = []
+        var exported = 0
+        var skipped = 0
+
+        for summary in listing.tabs {
+            let folder = root.appendingPathComponent(summary.id.uuidString, isDirectory: true)
+            let tabURL = folder.appendingPathComponent(Self.tabFileName)
+            guard let saved = try? readSavedTab(at: tabURL),
+                  isBareFileName(saved.audioFile)
+            else {
+                skipped += 1
+                continue
+            }
+            let audioURL = folder.appendingPathComponent(saved.audioFile)
+            guard FileManager.default.fileExists(atPath: audioURL.path) else {
+                skipped += 1
+                continue
+            }
+
+            let prefix = "tabs/\(saved.id.uuidString)"
+            files.append(TabBackupFile(
+                path: "\(prefix)/\(Self.tabFileName)",
+                sourceURL: tabURL
+            ))
+            files.append(TabBackupFile(
+                path: "\(prefix)/\(saved.audioFile)",
+                sourceURL: audioURL
+            ))
+            if let artwork = saved.song.artworkFile, isBareFileName(artwork) {
+                let artworkURL = folder.appendingPathComponent(artwork)
+                if FileManager.default.fileExists(atPath: artworkURL.path) {
+                    files.append(TabBackupFile(
+                        path: "\(prefix)/\(artwork)",
+                        sourceURL: artworkURL
+                    ))
+                }
+            }
+            exported += 1
+        }
+
+        guard exported > 0 else { throw TabLibraryError.nothingToExport }
+
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd-HHmmss"
+        let name = "AudioToTab-Backup-\(formatter.string(from: Date())).audiotab"
+        let url = directory.appendingPathComponent(name, isDirectory: false)
+        try TabBackupArchive.write(files: files, to: url)
+        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize.map { Int64($0) } ?? 0
+        return TabBackupExport(
+            url: url,
+            tabCount: exported,
+            skippedCount: skipped,
+            byteCount: size
+        )
+    }
+
+    /// Adds the tabs in a backup that are not already here. Existing tabs are
+    /// never replaced, and a tab that would break the cap is skipped rather
+    /// than evicting something the user already has.
+    func importBackup(from url: URL) throws -> TabBackupImport {
+        try ensureRoot()
+        let members = try TabBackupArchive.members(in: url)
+
+        // A crash during an earlier import leaves a hidden folder. It is not a
+        // tab, so remove it before adding more.
+        if let entries = try? FileManager.default.contentsOfDirectory(
+            at: root,
+            includingPropertiesForKeys: nil
+        ) {
+            for entry in entries where entry.lastPathComponent.hasPrefix(".import-") {
+                try? FileManager.default.removeItem(at: entry)
+            }
+        }
+
+        var groups: [UUID: [String: TabBackupMember]] = [:]
+        for member in members {
+            let parts = member.path.split(separator: "/", omittingEmptySubsequences: false)
+            guard parts.count == 3,
+                  parts[0] == "tabs",
+                  let id = UUID(uuidString: String(parts[1]))
+            else {
+                throw TabBackupError.corrupt("The backup has an unexpected file path.")
+            }
+            groups[id, default: [:]][String(parts[2])] = member
+        }
+
+        let current = try list()
+        var count = current.tabs.count
+        var totalBytes = current.tabs.reduce(Int64(0)) { $0 + $1.byteCount } + current.unmanagedBytes
+        var imported = 0
+        var skippedExisting = 0
+        var skippedFull = 0
+        var failed = 0
+
+        for (id, files) in groups.sorted(by: { $0.key.uuidString < $1.key.uuidString }) {
+            let folder = root.appendingPathComponent(id.uuidString, isDirectory: true)
+            if FileManager.default.fileExists(atPath: folder.path) {
+                skippedExisting += 1
+                continue
+            }
+            guard let tabMember = files[Self.tabFileName] else {
+                failed += 1
+                continue
+            }
+
+            let saved: SavedTab
+            do {
+                let data = try TabBackupArchive.data(for: tabMember, in: url)
+                saved = try decoder.decode(SavedTab.self, from: data)
+            } catch {
+                failed += 1
+                continue
+            }
+            guard saved.id == id,
+                  isBareFileName(saved.audioFile),
+                  let audioMember = files[saved.audioFile]
+            else {
+                failed += 1
+                continue
+            }
+
+            var selected: [String: TabBackupMember] = [
+                Self.tabFileName: tabMember,
+                saved.audioFile: audioMember,
+            ]
+            if let artwork = saved.song.artworkFile {
+                guard isBareFileName(artwork) else {
+                    failed += 1
+                    continue
+                }
+                if let artworkMember = files[artwork] {
+                    selected[artwork] = artworkMember
+                }
+            }
+            let bytes = selected.values.reduce(Int64(0)) { $0 + Int64($1.length) }
+            guard count < TabLibraryLimits.maxTabs,
+                  totalBytes + bytes <= TabLibraryLimits.maxBytes
+            else {
+                skippedFull += 1
+                continue
+            }
+
+            let temporary = root.appendingPathComponent(".import-\(id.uuidString)", isDirectory: true)
+            do {
+                try? FileManager.default.removeItem(at: temporary)
+                try FileManager.default.createDirectory(
+                    at: temporary,
+                    withIntermediateDirectories: true
+                )
+                for (name, member) in selected {
+                    try TabBackupArchive.copy(
+                        member,
+                        from: url,
+                        to: temporary.appendingPathComponent(name)
+                    )
+                }
+                try FileManager.default.moveItem(at: temporary, to: folder)
+                imported += 1
+                count += 1
+                totalBytes += bytes
+            } catch {
+                try? FileManager.default.removeItem(at: temporary)
+                failed += 1
+            }
+        }
+
+        return TabBackupImport(
+            imported: imported,
+            skippedExisting: skippedExisting,
+            skippedFull: skippedFull,
+            failed: failed,
+            listing: try list()
+        )
+    }
+
+    private func isBareFileName(_ name: String) -> Bool {
+        !name.isEmpty
+            && name != "."
+            && name != ".."
+            && !name.hasPrefix(".")
+            && !name.contains("/")
+            && !name.contains("\\")
+    }
+
     // MARK: - Helpers
 
     /// The artwork filename comes from JSON, so it is treated as a bare file name
@@ -446,6 +658,7 @@ enum TabLibraryError: LocalizedError {
     case artworkTooLarge
     case capNotEnforced
     case songWasEdited
+    case nothingToExport
 
     var errorDescription: String? {
         switch self {
@@ -467,6 +680,8 @@ enum TabLibraryError: LocalizedError {
             return "The tab library is over its limit, but an old tab couldn't be removed. Free some space and reopen the app."
         case .songWasEdited:
             return "These song details were edited by hand, so the match wasn't applied."
+        case .nothingToExport:
+            return "There are no saved tabs to export yet."
         }
     }
 }

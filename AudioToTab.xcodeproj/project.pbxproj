@@ -122,6 +122,10 @@
 		71C0A1B2C3D4E5F60718293C /* SideloadStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71C0A1B2C3D4E5F60718293B /* SideloadStatus.swift */; };
 		8D51B7A2C4E6F8091A2B3C4E /* SideloadStatusCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D51B7A2C4E6F8091A2B3C4D /* SideloadStatusCard.swift */; };
 		8D51B7A2C4E6F8091A2B3C4F /* SideloadStatusCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D51B7A2C4E6F8091A2B3C4D /* SideloadStatusCard.swift */; };
+		9E2C4A6B8D0F1A3C5E7B9D22 /* TabBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E2C4A6B8D0F1A3C5E7B9D21 /* TabBackup.swift */; };
+		9E2C4A6B8D0F1A3C5E7B9D23 /* TabBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E2C4A6B8D0F1A3C5E7B9D21 /* TabBackup.swift */; };
+		9E2C4A6B8D0F1A3C5E7B9D25 /* BackupCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E2C4A6B8D0F1A3C5E7B9D24 /* BackupCard.swift */; };
+		9E2C4A6B8D0F1A3C5E7B9D26 /* BackupCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E2C4A6B8D0F1A3C5E7B9D24 /* BackupCard.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -209,6 +213,8 @@
 		FAEEE6F78040578E878B048C /* SongDetailsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SongDetailsView.swift; sourceTree = "<group>"; };
 		71C0A1B2C3D4E5F60718293B /* SideloadStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SideloadStatus.swift; sourceTree = "<group>"; };
 		8D51B7A2C4E6F8091A2B3C4D /* SideloadStatusCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SideloadStatusCard.swift; sourceTree = "<group>"; };
+		9E2C4A6B8D0F1A3C5E7B9D21 /* TabBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabBackup.swift; sourceTree = "<group>"; };
+		9E2C4A6B8D0F1A3C5E7B9D24 /* BackupCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupCard.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -325,6 +331,7 @@
 			children = (
 				5BAC9FEB1384A649A04A2F44 /* SavedTab.swift */,
 				6A4BD509E70845B2C6026413 /* TabLibrary.swift */,
+				9E2C4A6B8D0F1A3C5E7B9D21 /* TabBackup.swift */,
 			);
 			path = Library;
 			sourceTree = "<group>";
@@ -394,6 +401,7 @@
 		DDACA7CE8A1162418D898E86 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				9E2C4A6B8D0F1A3C5E7B9D24 /* BackupCard.swift */,
 				F2F7CD57016C5C028E0EB380 /* ChordDiagramView.swift */,
 				E86B31E6F1F8245B882F47B8 /* CommunityTabDetailView.swift */,
 				973D8EB27EAA1AB3E59258AD /* CommunityUploadView.swift */,
@@ -594,6 +602,7 @@
 				60450A96BA76D4D8B15B8201 /* Fretboard.swift in Sources */,
 				1E18B487082D8BA0E4A634C5 /* GuitarTuner.swift in Sources */,
 				EA1CA46EE3B28517D9A1A0B3 /* HomeView.swift in Sources */,
+				9E2C4A6B8D0F1A3C5E7B9D25 /* BackupCard.swift in Sources */,
 				8D51B7A2C4E6F8091A2B3C4E /* SideloadStatusCard.swift in Sources */,
 				8B63945769C786B5DB68DC07 /* ImportLinkView.swift in Sources */,
 				0F96C6CCD157E283814893AC /* MelodyExtractor.swift in Sources */,
@@ -620,6 +629,7 @@
 				F7E9C28CC9F7665B90267E89 /* TabAudioRenderer.swift in Sources */,
 				617A14FA40581D4281561F0B /* TabDocument.swift in Sources */,
 				842C4FEFFAEFE0F53CC3D560 /* TabLibrary.swift in Sources */,
+				9E2C4A6B8D0F1A3C5E7B9D22 /* TabBackup.swift in Sources */,
 				BEEBE966228D783920B4C67C /* TabPlayer.swift in Sources */,
 				C1C3BCEDB50CD67D5AA5E519 /* TabRenderer.swift in Sources */,
 				383F8F8A5AF6EFA39A8C8F0D /* TimeText.swift in Sources */,
@@ -661,6 +671,7 @@
 				B7377EB2B914BE07F63AB8DA /* Fretboard.swift in Sources */,
 				D4E8937C5FEB0462B695F3A3 /* GuitarTuner.swift in Sources */,
 				AFED35D2DA69049E252FBFF2 /* HomeView.swift in Sources */,
+				9E2C4A6B8D0F1A3C5E7B9D26 /* BackupCard.swift in Sources */,
 				8D51B7A2C4E6F8091A2B3C4F /* SideloadStatusCard.swift in Sources */,
 				E6CD941676847ADACA862603 /* ImportLinkView.swift in Sources */,
 				995F2357BF47C5121E6B3367 /* MelodyExtractor.swift in Sources */,
@@ -687,6 +698,7 @@
 				96FEBFD9A3A84B9446A0B395 /* TabAudioRenderer.swift in Sources */,
 				F718A77121F268A811E62BCE /* TabDocument.swift in Sources */,
 				57A767752C7834844F3EE115 /* TabLibrary.swift in Sources */,
+				9E2C4A6B8D0F1A3C5E7B9D23 /* TabBackup.swift in Sources */,
 				D3FB6EF9D72CDEB5573A6A24 /* TabPlayer.swift in Sources */,
 				06A5BE1CBE3E7B9BB0DEAF97 /* TabRenderer.swift in Sources */,
 				27550B46BBCA942E4EE7BE40 /* TimeText.swift in Sources */,

@@ -2059,6 +2059,15 @@ if ((projectYml.match(/SideloadAppcastURL/g) || []).length !== 1) {
 if (!readFileSync('AudioToTab/Views/SideloadStatusCard.swift', 'utf8').includes('Open SideStore')) {
   fail('the sideload card has no SideStore action');
 }
+if (!readFileSync('AudioToTab/Library/TabBackup.swift', 'utf8').includes('A2TBK001')) {
+  fail('the tab backup archive lost its magic');
+}
+if (!readFileSync('AudioToTab/Views/BackupCard.swift', 'utf8').includes('Export')) {
+  fail('the backup card has no export action');
+}
+if (!readFileSync('.github/workflows/ios-build.yml', 'utf8').includes('Tests/TabBackupTests.swift')) {
+  fail('CI does not compile the tab backup tests');
+}
 if (!readFileSync('.github/workflows/ios-build.yml', 'utf8').includes('Tests/SideloadStatusTests.swift')) {
   fail('CI does not compile the sideload update notice tests');
 }

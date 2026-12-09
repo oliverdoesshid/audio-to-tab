@@ -30,6 +30,7 @@ struct HomeView: View {
                     errorCard(message)
                 }
                 recentCard
+                BackupCard()
                 communityCard
                 footer
             }
