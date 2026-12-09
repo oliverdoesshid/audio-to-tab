@@ -247,6 +247,12 @@ enum SideloadStatusLoader {
         return url
     }
 
+    /// The card and the signature reminders use the same gate: only a bundle
+    /// with the source URL is the sideload build.
+    static func isSideloadBuild(in bundle: Bundle) -> Bool {
+        appcastURL(in: bundle) != nil
+    }
+
     static func installed(in bundle: Bundle) -> (version: String, build: Int) {
         let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
         let rawBuild = bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""

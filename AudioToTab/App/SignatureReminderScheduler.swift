@@ -21,14 +21,13 @@ final class SignatureReminderScheduler: NSObject, UNUserNotificationCenterDelega
         center.removePendingNotificationRequests(withIdentifiers: ids)
         center.removeDeliveredNotifications(withIdentifiers: ids)
 
+        guard SideloadStatusLoader.isSideloadBuild(in: .main) else { return }
         guard let expiresAt = ProvisioningProfile.embeddedExpiration(in: .main) else { return }
         let reminders = SignatureReminder.reminders(expiresAt: expiresAt, now: now)
         guard !reminders.isEmpty else { return }
 
         let settings = await center.notificationSettings()
         var allowed = settings.authorizationStatus == .authorized
-            || settings.authorizationStatus == .provisional
-            || settings.authorizationStatus == .ephemeral
         if settings.authorizationStatus == .notDetermined {
             allowed = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
         }

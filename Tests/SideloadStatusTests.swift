@@ -262,6 +262,17 @@ struct SideloadStatusTests {
             "CFBundleShortVersionString": "1.0",
             "CFBundleVersion": "23",
         ], to: plain)
+        // A development or TestFlight bundle can carry an embedded profile too.
+        // The source URL, not the profile, is the sideload gate.
+        let profile = try PropertyListSerialization.data(
+            fromPropertyList: ["ExpirationDate": now.addingTimeInterval(4 * 86_400)],
+            format: .xml,
+            options: 0
+        )
+        try profile.write(to: plain.appendingPathComponent("embedded.mobileprovision"))
+        let resources = plain.appendingPathComponent("Contents/Resources", isDirectory: true)
+        try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
+        try profile.write(to: resources.appendingPathComponent("embedded.mobileprovision"))
 
         let sideloadBundle = try require(Bundle(url: sideload), "a sideload bundle must load")
         try expect(SideloadStatusLoader.appcastURL(in: sideloadBundle) != nil,
@@ -271,10 +282,16 @@ struct SideloadStatusTests {
                    "the installed version and build must come from the bundle")
         try expect(SideloadStatusLoader.pending(in: sideloadBundle, now: now) != nil,
                    "a sideload bundle must show the notice before the source answers")
+        try expect(SideloadStatusLoader.isSideloadBuild(in: sideloadBundle),
+                   "a bundle with the source URL must pass the reminder gate")
 
         let plainBundle = try require(Bundle(url: plain), "a plain bundle must load")
+        try expect(ProvisioningProfile.embeddedExpiration(in: plainBundle) != nil,
+                   "the plain bundle must carry the profile")
         try expect(SideloadStatusLoader.appcastURL(in: plainBundle) == nil,
                    "a bundle without the key must have no source")
+        try expect(!SideloadStatusLoader.isSideloadBuild(in: plainBundle),
+                   "a normal bundle with a profile must not pass the reminder gate")
         try expect(SideloadStatusLoader.pending(in: plainBundle, now: now) == nil,
                    "a TestFlight bundle must not show the notice")
     }

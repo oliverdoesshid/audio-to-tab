@@ -41,6 +41,11 @@ struct RootView: View {
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             model.syncScreenAwake()
+            if phase == .active {
+                // Keep the signature reminders fresh even when this launch opens a
+                // saved tab instead of Home. The scheduler gates on the sideload build.
+                Task { await SignatureReminderScheduler.shared.refresh() }
+            }
             guard let activationPhase = ExternalImportCoordinator.Phase(phase) else { return }
             // The coordinator owns the fallback, so it runs at most once and
             // never behind a URL that already claimed the activation. A URL
