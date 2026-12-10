@@ -13,14 +13,40 @@ arrive on the phone without a Mac, Xcode, or a signed archive.
 - Only `main` publishes. A run on a `ci/sideload-*` branch builds and uploads an
   artifact, but it does not change the release.
 
+## One-time setup
+
+Install [SideStore](https://sidestore.io) with its current tools. This setup
+needs a computer once.
+
+- On the computer, install [iloader](https://iloader.app). Connect the iPhone
+  by USB, open iloader, sign in with your Apple Account, and choose **Install
+  SideStore**. iloader installs SideStore and places the pairing file; you do
+  not need JitterbugPair.
+- On the iPhone, open **Settings ▸ General ▸ VPN & Device Management** and
+  trust your Apple Account under **Developer App**. Then open **Settings ▸
+  Privacy & Security** and turn on **Developer Mode**; the iPhone restarts.
+  [SideStore's install guide](https://docs.sidestore.io/docs/installation/install)
+  has the same steps for each iOS version.
+- Install **LocalDevVPN** from the
+  [App Store](https://apps.apple.com/app/localdevvpn/id6755608044) and tap
+  **Connect**. Keep it connected while SideStore installs, updates or refreshes
+  apps. Do not use StosVPN.
+- Use SideStore **0.7.0-alpha** or newer. Its
+  [release notes](https://github.com/SideStore/SideStore/releases/tag/0.7.0-alpha)
+  say it fixes the 503 error at sign-in; 0.6.4 and older cannot sign in. Check
+  the version in SideStore's settings; if it is 0.6.4 or older, install the
+  current release with iloader.
+- On **iOS 26.4 or later**, if SideStore shows VPN errors, reinstall SideStore
+  with iloader, trust the new install, and connect LocalDevVPN again. SideStore's
+  [0.6.3 release note](https://github.com/SideStore/SideStore/releases/tag/0.6.3)
+  gives the reinstall step for iOS 26.4 and later.
+
 ## Add the source
 
-1. Install [SideStore](https://sidestore.io) and finish its one-time setup (the
-   pairing file and StosVPN). That setup needs a computer once.
-2. In SideStore, open **Sources**, tap **+**, and paste the source URL above.
-3. Install **Audio to Tab** from that source. SideStore signs it with your Apple
+1. In SideStore, open **Sources**, tap **+**, and paste the source URL above.
+2. Install **Audio to Tab** from that source. SideStore signs it with your Apple
    ID at install time.
-4. Later builds appear as an update on the same entry. SideStore refreshes
+3. Later builds appear as an update on the same entry. SideStore refreshes
    installed apps on its own schedule; refreshing signs the new build and
    replaces the old one.
 
@@ -39,6 +65,41 @@ This is the **free-account** build, not the TestFlight app:
   SideStore cannot grant them. Use TestFlight for that target.
 - A free signed app expires after 7 days unless SideStore refreshes it. The
   source keeps the *app* current; it does not extend the certificate.
+
+## Expiry reminders and refresh
+
+The sideload build also adds local notices, so the signature can be renewed
+before the app stops opening. The phone schedules them; nothing is sent to a
+server.
+
+- **Reminders.** Two notices arrive at 9 a.m. local time, two days and one day
+  before the embedded profile expires. Each body names the exact expiry, for
+  example “The SideStore signature ends 17 Dec 2026 at 14:32…”. The app
+  reschedules them each time it becomes active, so a refresh that moves the
+  expiry also moves the notices. A 9 a.m. that has already passed is skipped,
+  not fired late.
+- **Permission.** The first launch asks for notifications, with alerts and
+  sound. If permission is off, the Home card says **Expiry reminders are off**
+  and offers **Open Settings**. Off means denied, or allowed but silenced in
+  every place it could show: banners, the notification centre and the lock
+  screen. No reminder can arrive while the card says that.
+- **Test.** **Send test reminder** sends one notice five seconds later, so
+  delivery can be checked without waiting for a warning day. The button becomes
+  **Open Settings** while reminders are off.
+- **Backup first.** When the card shows a warning, **Back up library** exports
+  the saved tabs, with their audio and artwork, to an `.audiotab` file through
+  the share sheet. A tab that cannot be read is skipped. Do this before a
+  refresh: SideStore replaces the app, and the backup is your copy if the
+  install goes wrong.
+- **One tap.** **Update in SideStore** (a newer build is published) or
+  **Refresh in SideStore** (the build is current, the signature needs renewing)
+  opens `sidestore://install?url=…` for the IPA the source names. SideStore
+  downloads it, signs it with your Apple ID and installs it over the same bundle
+  ID, so the library stays. If the source names no valid IPA link, the button
+  says **Open SideStore** instead and only opens SideStore.
+
+The test button renews nothing; it only proves that a notice can reach this
+phone.
 
 ## How the build is produced
 
@@ -76,7 +137,7 @@ branches whenever a sideload build input changes, and on demand. It:
 The sideload build reads this source on launch. Home shows the installed version
 and build, names a newer published build, and reads the embedded signing profile
 to show how many days the SideStore signature has left. At 2 days or less the
-line turns orange and offers **Open SideStore**.
+line turns orange and offers the one-tap SideStore button.
 
 Branch runs stop after packaging: they upload the IPA as a workflow artifact and
 leave the release alone, so unmerged code can never be offered as an update.
