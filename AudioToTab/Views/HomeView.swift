@@ -126,12 +126,11 @@ struct HomeView: View {
     }
 
     /// Reads the notification permission, so the card can warn when expiry
-    /// reminders cannot be delivered. Anything but granted or not-yet-asked
-    /// counts as off; not-yet-asked still gets the system prompt on schedule.
+    /// reminders cannot be delivered. Granted-but-silenced on every surface
+    /// counts as off too; not-yet-asked still gets the system prompt.
     private func refreshRemindersOff() async {
         let settings = await UNUserNotificationCenter.current().notificationSettings()
-        remindersOff = settings.authorizationStatus != .authorized
-            && settings.authorizationStatus != .notDetermined
+        remindersOff = ReminderPermission.isOff(settings)
     }
 
     private var recordCard: some View {

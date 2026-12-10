@@ -153,12 +153,7 @@ struct SideloadStatusCard: View {
     /// notice a few seconds out, so delivery can be checked on this phone.
     private func sendTestReminder() async {
         let center = UNUserNotificationCenter.current()
-        let settings = await center.notificationSettings()
-        var allowed = settings.authorizationStatus == .authorized
-        if settings.authorizationStatus == .notDetermined {
-            allowed = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
-        }
-        guard allowed else { return }
+        guard await ReminderPermission.requestIfNeeded(center: center) else { return }
         let content = UNMutableNotificationContent()
         content.title = "Test reminder"
         content.body = "If you see this, the expiry reminders can reach you."
