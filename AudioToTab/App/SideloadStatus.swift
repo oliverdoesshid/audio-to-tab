@@ -126,7 +126,8 @@ struct SideloadStatus: Equatable {
     let update: Update
     /// The newest published build the source named, when the fetch worked.
     /// Carries the install file for the one-tap refresh, even when the
-    /// installed build is already current.
+    /// installed build is already current. Display state comes from update;
+    /// latest only feeds the refresh link.
     let latest: AppcastBuild?
     let signature: Signature
 
