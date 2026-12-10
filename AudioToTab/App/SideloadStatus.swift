@@ -249,7 +249,7 @@ struct SignatureReminder: Equatable {
     static func expiryText(
         _ date: Date,
         locale: Locale = .current,
-        timeZone: TimeZone = .default
+        timeZone: TimeZone = .current
     ) -> String {
         let formatter = DateFormatter()
         formatter.locale = locale
