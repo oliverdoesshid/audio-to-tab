@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 struct BackupCard: View {
     @Environment(AppModel.self) private var model
     @State private var isImporting = false
-    @State private var share: BackupShare?
+    @State private var share: BackupShareItem?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -25,7 +25,7 @@ struct BackupCard: View {
                 Button {
                     Task {
                         if let url = await model.exportBackup() {
-                            share = BackupShare(url: url)
+                            share = BackupShareItem(url: url)
                         }
                     }
                 } label: {
@@ -83,12 +83,14 @@ struct BackupCard: View {
     }
 }
 
-private struct BackupShare: Identifiable {
+/// Shared with the sideload notice, so the refresh flow can offer the same
+/// export before opening SideStore.
+struct BackupShareItem: Identifiable {
     let id = UUID()
     let url: URL
 }
 
-private struct BackupShareSheet: UIViewControllerRepresentable {
+struct BackupShareSheet: UIViewControllerRepresentable {
     let url: URL
 
     func makeUIViewController(context: Context) -> UIActivityViewController {

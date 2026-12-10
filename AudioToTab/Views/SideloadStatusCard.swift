@@ -6,7 +6,9 @@ import SwiftUI
 struct SideloadStatusCard: View {
     let status: SideloadStatus
 
+    @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
+    @State private var backupShare: BackupShareItem?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -25,17 +27,34 @@ struct SideloadStatusCard: View {
             signatureLine
 
             if status.needsAttention {
-                Button {
-                    if let url = URL(string: "sidestore://") {
-                        openURL(url)
+                HStack(spacing: 8) {
+                    Button {
+                        Task {
+                            if let url = await model.exportBackup() {
+                                backupShare = BackupShareItem(url: url)
+                            }
+                        }
+                    } label: {
+                        Label("Back up library", systemImage: "square.and.arrow.up")
+                            .font(.subheadline.weight(.semibold))
                     }
-                } label: {
-                    Label("Open SideStore", systemImage: "arrow.triangle.2.circlepath")
-                        .font(.subheadline.weight(.semibold))
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(model.isWorking || model.recorder.isRecording || model.isBackingUp)
+                    .accessibilityHint("Exports every saved tab and its audio, so a refresh cannot lose the library")
+
+                    Button {
+                        if let url = URL(string: "sidestore://") {
+                            openURL(url)
+                        }
+                    } label: {
+                        Label("Open SideStore", systemImage: "arrow.triangle.2.circlepath")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .accessibilityHint("Opens SideStore to refresh the app or install the update")
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .accessibilityHint("Opens SideStore to refresh the app or install the update")
             }
         }
         .padding(16)
@@ -43,6 +62,9 @@ struct SideloadStatusCard: View {
             Color(uiColor: .secondarySystemGroupedBackground),
             in: RoundedRectangle(cornerRadius: 18)
         )
+        .sheet(item: $backupShare) { share in
+            BackupShareSheet(url: share.url)
+        }
     }
 
     @ViewBuilder
@@ -54,7 +76,7 @@ struct SideloadStatusCard: View {
                 .foregroundStyle(.secondary)
         case .available(let latest):
             warningLine(
-                "Update available: \(latest.version) (\(latest.build)). Open SideStore to install it.",
+                "Update available: \(latest.version) (\(latest.build)). Back up the library, then open SideStore to install it.",
                 icon: "arrow.down.circle.fill"
             )
         case .current:
@@ -73,7 +95,7 @@ struct SideloadStatusCard: View {
         switch status.signature {
         case .daysLeft(let days) where days <= SideloadStatus.expiryWarningDays:
             warningLine(
-                "Signature ends in \(dayCount(days)). Open SideStore and refresh.",
+                "Signature ends in \(dayCount(days)). Back up the library, then open SideStore and refresh.",
                 icon: "exclamationmark.triangle.fill"
             )
         case .daysLeft(let days):
@@ -82,7 +104,7 @@ struct SideloadStatusCard: View {
                 .foregroundStyle(.secondary)
         case .expired:
             warningLine(
-                "The SideStore signature has ended. Open SideStore and refresh.",
+                "The SideStore signature has ended. Back up the library, then open SideStore and refresh.",
                 icon: "exclamationmark.triangle.fill"
             )
         case .unknown:
