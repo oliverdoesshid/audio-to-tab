@@ -292,6 +292,7 @@ struct SideloadStatusTests {
         let dstOne = newYork.dateComponents([.month, .day, .hour], from: dst[1].fireDate)
         try expect(dstOne.month == 3 && dstOne.day == 8 && dstOne.hour == 9,
                    "the one-day warning must land on Mar 8 at 9 a.m.")
+        let expired = SignatureReminder.reminders(
             expiresAt: now.addingTimeInterval(-60),
             now: now,
             calendar: utc
