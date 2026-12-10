@@ -216,23 +216,47 @@ struct SignatureReminder: Equatable {
     let title: String
     let body: String
 
-    /// Two days and one day before expiry. A date that is already past is
-    /// skipped, so opening the app late still schedules the remaining warning.
-    static func reminders(expiresAt: Date, now: Date) -> [SignatureReminder] {
+    /// Fires at 9 a.m. local on each warning day, so the notice arrives when
+    /// it can be acted on instead of in the middle of the night. A 9 a.m.
+    /// that is already past is skipped, so opening the app late still
+    /// schedules the remaining warning. The body names the exact expiry,
+    /// since a day count alone never says which hour is the last one.
+    static func reminders(
+        expiresAt: Date,
+        now: Date,
+        calendar: Calendar = .current
+    ) -> [SignatureReminder] {
         var reminders: [SignatureReminder] = []
         for (daysBefore, id) in [(2, twoDayID), (1, oneDayID)] {
-            let fireDate = expiresAt.addingTimeInterval(-Double(daysBefore) * 86_400)
-            guard fireDate > now else { continue }
+            let day = expiresAt.addingTimeInterval(-Double(daysBefore) * 86_400)
+            guard let fireDate = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: day),
+                  fireDate > now
+            else { continue }
             let dayText = daysBefore == 1 ? "1 day" : "\(daysBefore) days"
             reminders.append(SignatureReminder(
                 id: id,
                 daysBefore: daysBefore,
                 fireDate: fireDate,
                 title: "SideStore signature ends in \(dayText)",
-                body: "Open SideStore and refresh Audio to Tab before the app stops opening."
+                body: "The SideStore signature ends \(expiryText(expiresAt)). Open SideStore and refresh Audio to Tab before the app stops opening."
             ))
         }
         return reminders
+    }
+
+    /// The exact local expiry for the reminder body, so the notice names a
+    /// time instead of only a day count.
+    static func expiryText(
+        _ date: Date,
+        locale: Locale = .current,
+        timeZone: TimeZone = .default
+    ) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.timeZone = timeZone
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        return formatter.string(from: date)
     }
 }
 

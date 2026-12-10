@@ -190,51 +190,77 @@ struct SideloadStatusTests {
     }
 
     private static func testSignatureReminders(now: Date) throws {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(secondsFromGMT: 0)!
+
         let expiry = now.addingTimeInterval(7 * 86_400)
-        let reminders = SignatureReminder.reminders(expiresAt: expiry, now: now)
+        let reminders = SignatureReminder.reminders(expiresAt: expiry, now: now, calendar: utc)
         try expect(reminders.count == 2, "a seven-day signature must schedule two reminders")
         try expect(reminders[0].id == SignatureReminder.twoDayID,
                    "the first reminder must be the two-day one")
         try expect(reminders[0].daysBefore == 2, "the first reminder must be two days before expiry")
-        try expect(
-            abs(reminders[0].fireDate.timeIntervalSince(expiry.addingTimeInterval(-2 * 86_400))) < 0.001,
-            "the two-day reminder must fire two days before expiry"
+        let twoDayNine = try require(
+            utc.date(bySettingHour: 9, minute: 0, second: 0, of: expiry.addingTimeInterval(-2 * 86_400)),
+            "9 a.m. must resolve"
         )
+        try expect(reminders[0].fireDate == twoDayNine,
+                   "the two-day reminder must fire at 9 a.m. local")
         try expect(reminders[1].id == SignatureReminder.oneDayID,
                    "the second reminder must be the one-day one")
         try expect(reminders[1].daysBefore == 1, "the second reminder must be one day before expiry")
-        try expect(
-            abs(reminders[1].fireDate.timeIntervalSince(expiry.addingTimeInterval(-86_400))) < 0.001,
-            "the one-day reminder must fire one day before expiry"
+        let oneDayNine = try require(
+            utc.date(bySettingHour: 9, minute: 0, second: 0, of: expiry.addingTimeInterval(-86_400)),
+            "9 a.m. must resolve"
         )
+        try expect(reminders[1].fireDate == oneDayNine,
+                   "the one-day reminder must fire at 9 a.m. local")
         try expect(reminders[0].title.contains("2 days"), "the two-day title must name two days")
         try expect(reminders[1].title.contains("1 day"), "the one-day title must name one day")
         try expect(
             reminders.allSatisfy { $0.body.contains("Open SideStore") },
             "each reminder must say how to refresh"
         )
+        let text = SignatureReminder.expiryText(expiry)
+        try expect(
+            reminders.allSatisfy { $0.body.contains(text) },
+            "each reminder body must name the exact expiry"
+        )
+        let fixed = SignatureReminder.expiryText(
+            expiry,
+            locale: Locale(identifier: "en_US_POSIX"),
+            timeZone: TimeZone(secondsFromGMT: 0)!
+        )
+        try expect(fixed.contains("2027") && fixed.contains("8:00"),
+                   "the expiry text must carry the date and time")
 
         let late = SignatureReminder.reminders(
             expiresAt: now.addingTimeInterval(1.5 * 86_400),
-            now: now
+            now: now,
+            calendar: utc
         )
         try expect(late.count == 1 && late[0].id == SignatureReminder.oneDayID,
-                   "after the two-day point only the one-day reminder remains")
+                   "after the two-day 9 a.m. only the one-day reminder remains")
         try expect(
-            abs(late[0].fireDate.timeIntervalSince(now.addingTimeInterval(0.5 * 86_400))) < 0.001,
-            "the remaining reminder must keep the exact expiry offset"
+            abs(late[0].fireDate.timeIntervalSince(now.addingTimeInterval(3_600))) < 0.001,
+            "the remaining reminder must fire at 9 a.m. today"
         )
 
-        let exact = SignatureReminder.reminders(
-            expiresAt: now.addingTimeInterval(2 * 86_400),
-            now: now
+        let nineAM = try require(
+            utc.date(bySettingHour: 9, minute: 0, second: 0, of: now),
+            "9 a.m. must resolve"
         )
-        try expect(exact.count == 1 && exact[0].id == SignatureReminder.oneDayID,
-                   "a reminder at the current instant must not be scheduled")
+        let boundary = SignatureReminder.reminders(
+            expiresAt: nineAM.addingTimeInterval(2 * 86_400),
+            now: nineAM,
+            calendar: utc
+        )
+        try expect(boundary.count == 1 && boundary[0].id == SignatureReminder.oneDayID,
+                   "a 9 a.m. that is now must not be scheduled")
 
         let expired = SignatureReminder.reminders(
             expiresAt: now.addingTimeInterval(-60),
-            now: now
+            now: now,
+            calendar: utc
         )
         try expect(expired.isEmpty, "an expired signature must not schedule reminders")
         try expect(Set(SignatureReminder.identifiers).count == 2,
