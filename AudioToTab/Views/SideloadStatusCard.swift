@@ -1,17 +1,16 @@
 import SwiftUI
 import UIKit
-import UserNotifications
 
 /// Home's sideload notice. It shows the installed build, a newer published
 /// build and the days left on the SideStore signature. Only the sideload
 /// bundle carries the source URL, so no other build shows this card.
 struct SideloadStatusCard: View {
     let status: SideloadStatus
-    let remindersOff: Bool
 
-    @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
-    @State private var backupShare: BackupShareItem?
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var remindersOff = false
+    @State private var testFailed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -30,43 +29,21 @@ struct SideloadStatusCard: View {
             signatureLine
             remindersBlock
 
-            if status.needsAttention {
+            if let action = status.sideStoreAction {
                 HStack(spacing: 8) {
-                    Button {
-                        Task {
-                            if let url = await model.exportBackup() {
-                                backupShare = BackupShareItem(url: url)
-                            }
-                        }
-                    } label: {
-                        Label("Back up library", systemImage: "square.and.arrow.up")
-                            .font(.subheadline.weight(.semibold))
-                    }
+                    BackupExportButton(
+                        title: "Back up library",
+                        hint: "Exports every saved tab and its audio, so a refresh cannot lose the library"
+                    )
                     .buttonStyle(.bordered)
                     .controlSize(.small)
-                    .disabled(model.isWorking || model.recorder.isRecording || model.isBackingUp)
-                    .accessibilityHint("Exports every saved tab and its audio, so a refresh cannot lose the library")
 
-                    if let refresh = status.refreshURL {
-                        Button {
-                            openURL(refresh)
-                        } label: {
-                            Label(sideStoreActionTitle, systemImage: "arrow.triangle.2.circlepath")
-                                .font(.subheadline.weight(.semibold))
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                        .accessibilityHint("Opens SideStore and starts the install in one tap")
-                    } else if let url = URL(string: "sidestore://") {
-                        Button {
-                            openURL(url)
-                        } label: {
-                            Label("Open SideStore", systemImage: "arrow.triangle.2.circlepath")
-                                .font(.subheadline.weight(.semibold))
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                        .accessibilityHint("Opens SideStore to refresh the app or install the update")
+                    cardButton(
+                        action.title,
+                        icon: "arrow.triangle.2.circlepath",
+                        hint: action.hint
+                    ) {
+                        openURL(action.url)
                     }
                 }
             }
@@ -76,8 +53,11 @@ struct SideloadStatusCard: View {
             Color(uiColor: .secondarySystemGroupedBackground),
             in: RoundedRectangle(cornerRadius: 18)
         )
-        .sheet(item: $backupShare) { share in
-            BackupShareSheet(url: share.url)
+        .task { remindersOff = await ReminderPermission.isOff() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                Task { remindersOff = await ReminderPermission.isOff() }
+            }
         }
     }
 
@@ -88,11 +68,13 @@ struct SideloadStatusCard: View {
             Text("Checking for a newer build…")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-        case .available(let latest):
-            warningLine(
-                "Update available: \(latest.version) (\(latest.build)). Back up the library, then open SideStore to install it.",
-                icon: "arrow.down.circle.fill"
-            )
+        case .available:
+            if let latest = status.latest {
+                warningLine(
+                    "Update available: \(latest.version) (\(latest.build)). Back up the library, then open SideStore to install it.",
+                    icon: "arrow.down.circle.fill"
+                )
+            }
         case .current:
             Text("This is the newest published build.")
                 .font(.footnote)
@@ -109,11 +91,11 @@ struct SideloadStatusCard: View {
         switch status.signature {
         case .daysLeft(let days) where days <= SideloadStatus.expiryWarningDays:
             warningLine(
-                "Signature ends in \(dayCount(days)). Back up the library, then open SideStore and refresh.",
+                "Signature ends in \(SideloadStatus.dayText(days)). Back up the library, then open SideStore and refresh.",
                 icon: "exclamationmark.triangle.fill"
             )
         case .daysLeft(let days):
-            Text("SideStore signature: \(dayCount(days)) left.")
+            Text("SideStore signature: \(SideloadStatus.dayText(days)) left.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         case .expired:
@@ -135,46 +117,34 @@ struct SideloadStatusCard: View {
                 "Expiry reminders are off. The app cannot warn you before the signature ends.",
                 icon: "bell.slash.fill"
             )
-            Button {
+            cardButton(
+                "Open Settings",
+                icon: "gear",
+                hint: "Opens Settings, so the expiry reminders can be turned on"
+            ) {
                 if let url = URL(string: UIApplication.openSettingsURLString) {
                     openURL(url)
                 }
-            } label: {
-                Label("Open Settings", systemImage: "gear")
-                    .font(.subheadline.weight(.semibold))
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .accessibilityHint("Opens Settings, so the expiry reminders can be turned on")
         } else {
-            Button {
-                Task { await sendTestReminder() }
-            } label: {
-                Label("Send test reminder", systemImage: "bell.badge")
-                    .font(.subheadline.weight(.semibold))
+            if testFailed {
+                warningLine(
+                    "The test reminder could not be sent. Try again.",
+                    icon: "bell.slash.fill"
+                )
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .accessibilityHint("Sends a test notice in a few seconds, so delivery can be checked")
+            cardButton(
+                "Send test reminder",
+                icon: "bell.badge",
+                hint: "Sends a test notice in a few seconds, so delivery can be checked"
+            ) {
+                Task {
+                    let sent = await SignatureReminderScheduler.shared.sendTestReminder()
+                    remindersOff = await ReminderPermission.isOff()
+                    testFailed = !sent && !remindersOff
+                }
+            }
         }
-    }
-
-    /// Asks for permission when it has never been asked, then sends one test
-    /// notice a few seconds out, so delivery can be checked on this phone.
-    private func sendTestReminder() async {
-        let center = UNUserNotificationCenter.current()
-        guard await ReminderPermission.requestIfNeeded(center: center) else { return }
-        let content = UNMutableNotificationContent()
-        content.title = "Test reminder"
-        content.body = "If you see this, the expiry reminders can reach you."
-        content.sound = .default
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 5, repeats: false)
-        let request = UNNotificationRequest(
-            identifier: "com.oliverdoesshid.audiototab.sideload.signature.test",
-            content: content,
-            trigger: trigger
-        )
-        try? await center.add(request)
     }
 
     /// The icon carries the warning colour; the text stays primary so it keeps
@@ -192,16 +162,19 @@ struct SideloadStatusCard: View {
         }
     }
 
-    /// "Update" when a newer build waits, "Refresh" when the installed build
-    /// is current but the signature needs renewing.
-    private var sideStoreActionTitle: String {
-        if case .available = status.update {
-            return "Update in SideStore"
+    /// One shape for the card's buttons, so their labels and hints stay in step.
+    private func cardButton(
+        _ title: String,
+        icon: String,
+        hint: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon)
+                .font(.subheadline.weight(.semibold))
         }
-        return "Refresh in SideStore"
-    }
-
-    private func dayCount(_ days: Int) -> String {
-        days == 1 ? "1 day" : "\(days) days"
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .accessibilityHint(hint)
     }
 }

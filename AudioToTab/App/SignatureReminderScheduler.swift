@@ -18,6 +18,12 @@ enum ReminderPermission {
             && settings.lockScreenSetting == .disabled
     }
 
+    /// The permission as it stands now, for the Home card. Never prompts.
+    static func isOff() async -> Bool {
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        return isOff(settings)
+    }
+
     /// Requests permission only when it has never been asked, with the same
     /// options everywhere it is used.
     static func requestIfNeeded(center: UNUserNotificationCenter = .current()) async -> Bool {
@@ -42,7 +48,7 @@ final class SignatureReminderScheduler: NSObject, UNUserNotificationCenterDelega
     }
 
     /// Replaces the pending and delivered reminders with the current profile.
-    /// The Home card still owns the day count and the Open SideStore button.
+    /// The Home card still owns the day count and the SideStore button.
     func refresh(now: Date = Date()) async {
         let ids = SignatureReminder.identifiers
         center.removePendingNotificationRequests(withIdentifiers: ids)
@@ -57,22 +63,55 @@ final class SignatureReminderScheduler: NSObject, UNUserNotificationCenterDelega
         for reminder in reminders {
             let interval = reminder.fireDate.timeIntervalSince(now)
             guard interval > 1 else { continue }
-            let content = UNMutableNotificationContent()
-            content.title = reminder.title
-            content.body = reminder.body
-            content.sound = .default
-            content.threadIdentifier = "SideStore signature"
-            let trigger = UNTimeIntervalNotificationTrigger(
-                timeInterval: interval,
-                repeats: false
+            await schedule(
+                id: reminder.id,
+                title: reminder.title,
+                body: reminder.body,
+                interval: interval,
+                thread: "SideStore signature"
             )
-            let request = UNNotificationRequest(
-                identifier: reminder.id,
-                content: content,
-                trigger: trigger
-            )
-            try? await center.add(request)
         }
+    }
+
+    /// Adds one one-shot notice. The real reminders and the test share this,
+    /// so the content and trigger setup cannot drift apart. Returns false when
+    /// the system cannot add the request.
+    @discardableResult
+    private func schedule(
+        id: String,
+        title: String,
+        body: String,
+        interval: TimeInterval,
+        thread: String = ""
+    ) async -> Bool {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        content.threadIdentifier = thread
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
+        let request = UNNotificationRequest(identifier: id, content: content, trigger: trigger)
+        do {
+            try await center.add(request)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// Sends one notice a few seconds out, so delivery can be checked from the
+    /// Home card without waiting for a warning day. The identifier is separate
+    /// from the scheduled reminders, so `refresh` never clears it. Returns
+    /// false when permission is off or the request fails.
+    @discardableResult
+    func sendTestReminder() async -> Bool {
+        guard await ReminderPermission.requestIfNeeded(center: center) else { return false }
+        return await schedule(
+            id: "com.oliverdoesshid.audiototab.sideload.signature.test",
+            title: "Test reminder",
+            body: "If you see this, the expiry reminders can reach you.",
+            interval: 5
+        )
     }
 
     func userNotificationCenter(

@@ -11,12 +11,15 @@ struct SideloadStatusTests {
         }
     }
 
+    /// The source the sideload build reads, as it ships today.
+    private static let appcastJSON = """
+    {"apps":[{"bundleIdentifier":"com.oliverdoesshid.audiototab.sideload","versions":[{"version":"1.0","buildVersion":"23","downloadURL":"https://example.com/AudioToTabSideload-23.ipa"}]}]}
+    """
+
     private static func run() async throws {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
 
-        let appcast = Data("""
-        {"apps":[{"bundleIdentifier":"com.oliverdoesshid.audiototab.sideload","versions":[{"version":"1.0","buildVersion":"23","downloadURL":"https://example.com/AudioToTabSideload-23.ipa"}]}]}
-        """.utf8)
+        let appcast = Data(appcastJSON.utf8)
         let latest = try AppcastBuildParser.latest(from: appcast)
         try expect(latest.build == 23, "the newest build number must parse")
         try expect(latest.version == "1.0", "the marketing version must parse")
@@ -97,8 +100,8 @@ struct SideloadStatusTests {
 
         let kept = SideloadStatus.merging(previous: newer, refreshed: offline)
         try expect(kept.isUpdateAvailable, "a failed refresh must keep a known update warning")
-        if case .available(let keptBuild) = kept.update {
-            try expect(keptBuild.build == 23, "the kept warning must name the same build")
+        if case .available = kept.update {
+            try expect(kept.latest?.build == 23, "the kept warning must name the same build")
         } else {
             throw TestFailure("a kept warning must stay available")
         }
@@ -165,14 +168,7 @@ struct SideloadStatusTests {
 
     private static func testEmbeddedProfile(now: Date) throws {
         let expiry = now.addingTimeInterval(4 * 86_400)
-        let plist = try PropertyListSerialization.data(
-            fromPropertyList: ["ExpirationDate": expiry, "Name": "Audio to Tab"],
-            format: .xml,
-            options: 0
-        )
-        var blob = Data("CMS-BLOB".utf8)
-        blob.append(plist)
-        blob.append(Data("CMS-TRAILER".utf8))
+        let blob = try profileBlob(["ExpirationDate": expiry, "Name": "Audio to Tab"])
         let parsed = ProvisioningProfile.expirationDate(from: blob)
         try expect(
             parsed != nil
@@ -181,11 +177,7 @@ struct SideloadStatusTests {
         )
         try expect(ProvisioningProfile.expirationDate(from: Data("no plist".utf8)) == nil,
                    "a profile without a plist must not invent an expiry")
-        let withoutExpiry = try PropertyListSerialization.data(
-            fromPropertyList: ["Name": "Audio to Tab"],
-            format: .xml,
-            options: 0
-        )
+        let withoutExpiry = try profileBlob(["Name": "Audio to Tab"])
         try expect(ProvisioningProfile.expirationDate(from: withoutExpiry) == nil,
                    "a profile without ExpirationDate must not invent an expiry")
     }
@@ -199,7 +191,6 @@ struct SideloadStatusTests {
         try expect(reminders.count == 2, "a seven-day signature must schedule two reminders")
         try expect(reminders[0].id == SignatureReminder.twoDayID,
                    "the first reminder must be the two-day one")
-        try expect(reminders[0].daysBefore == 2, "the first reminder must be two days before expiry")
         // Jan 20 09:00 UTC and Jan 21 09:00 UTC, written out so the test does
         // not rebuild its expectation with the same calendar call.
         try expect(reminders[0].fireDate == Date(timeIntervalSince1970: 1_800_435_600),
@@ -209,7 +200,6 @@ struct SideloadStatusTests {
                    "the two-day fire time must read as 9 a.m.")
         try expect(reminders[1].id == SignatureReminder.oneDayID,
                    "the second reminder must be the one-day one")
-        try expect(reminders[1].daysBefore == 1, "the second reminder must be one day before expiry")
         try expect(reminders[1].fireDate == Date(timeIntervalSince1970: 1_800_522_000),
                    "the one-day reminder must fire at 9 a.m. local")
         let oneParts = utc.dateComponents([.hour, .minute], from: reminders[1].fireDate)
@@ -305,7 +295,7 @@ struct SideloadStatusTests {
 
     /// The one-tap refresh link and its gating, all without the network.
     private static func testRefreshLink(now: Date) throws {
-        let good = Data("{\"apps\":[{\"bundleIdentifier\":\"com.oliverdoesshid.audiototab.sideload\",\"versions\":[{\"version\":\"1.0\",\"buildVersion\":\"23\",\"downloadURL\":\"https://example.com/AudioToTabSideload-23.ipa\"}]}]}".utf8)
+        let good = Data(appcastJSON.utf8)
         let latest = try AppcastBuildParser.latest(from: good)
         let file = try require(latest.downloadURL, "a valid install file must be carried through")
         try expect(file.absoluteString == "https://example.com/AudioToTabSideload-23.ipa",
@@ -375,6 +365,19 @@ struct SideloadStatusTests {
             now: now
         )
         try expect(quiet.refreshURL == nil, "a card with nothing to warn about must not link anywhere")
+
+        try expect(update.sideStoreAction?.title == "Update in SideStore",
+                   "an update must offer the update button")
+        try expect(update.sideStoreAction?.url == update.refreshURL,
+                   "the update button must open the install link")
+        try expect(current.sideStoreAction?.title == "Refresh in SideStore",
+                   "a current build with a warning must offer the refresh button")
+        try expect(offline.sideStoreAction?.title == "Open SideStore",
+                   "a failed fetch must fall back to opening SideStore")
+        try expect(offline.sideStoreAction?.url == SideStoreLinks.openApp,
+                   "the fallback must open SideStore itself")
+        try expect(quiet.sideStoreAction == nil,
+                   "a quiet card must not offer a SideStore button")
     }
 
     /// Exercises the real URLSession loader with a URLProtocol stub, so no
@@ -393,9 +396,7 @@ struct SideloadStatusTests {
         ], to: root)
         let bundle = try require(Bundle(url: root), "a bundle must load")
 
-        let appcast = Data("""
-        {"apps":[{"bundleIdentifier":"com.oliverdoesshid.audiototab.sideload","versions":[{"version":"1.0","buildVersion":"23","downloadURL":"https://example.com/AudioToTabSideload-23.ipa"}]}]}
-        """.utf8)
+        let appcast = Data(appcastJSON.utf8)
 
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubURLProtocol.self]
@@ -412,8 +413,8 @@ struct SideloadStatusTests {
             now: now
         ) { _ in (200, appcast) }
         try expect(success.isUpdateAvailable, "a 200 response must expose the newer build")
-        if case .available(let latest) = success.update {
-            try expect(latest.build == 23, "the fetched build must be carried through")
+        if case .available = success.update {
+            try expect(success.latest?.build == 23, "the fetched build must be carried through")
         } else {
             throw TestFailure("a 200 response must read as an available update")
         }
@@ -486,11 +487,7 @@ struct SideloadStatusTests {
         ], to: plain)
         // A development or TestFlight bundle can carry an embedded profile too.
         // The source URL, not the profile, is the sideload gate.
-        let profile = try PropertyListSerialization.data(
-            fromPropertyList: ["ExpirationDate": now.addingTimeInterval(4 * 86_400)],
-            format: .xml,
-            options: 0
-        )
+        let profile = try profileBlob(["ExpirationDate": now.addingTimeInterval(4 * 86_400)])
         try profile.write(to: plain.appendingPathComponent("embedded.mobileprovision"))
         let resources = plain.appendingPathComponent("Contents/Resources", isDirectory: true)
         try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
@@ -516,6 +513,19 @@ struct SideloadStatusTests {
                    "a normal bundle with a profile must not pass the reminder gate")
         try expect(SideloadStatusLoader.pending(in: plainBundle, now: now) == nil,
                    "a TestFlight bundle must not show the notice")
+    }
+
+    /// A CMS-wrapped profile, like the one embedded in a sideload build.
+    private static func profileBlob(_ info: [String: Any]) throws -> Data {
+        let plist = try PropertyListSerialization.data(
+            fromPropertyList: info,
+            format: .xml,
+            options: 0
+        )
+        var blob = Data("CMS-BLOB".utf8)
+        blob.append(plist)
+        blob.append(Data("CMS-TRAILER".utf8))
+        return blob
     }
 
     private static func writeInfo(_ info: [String: Any], to directory: URL) throws {

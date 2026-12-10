@@ -227,6 +227,11 @@ final class AppModel {
         return false
     }
 
+    /// False while a recording, a work item or a backup already owns the app.
+    var canUseBackup: Bool {
+        !isWorking && !recorder.isRecording && !isBackingUp
+    }
+
     /// The step behind the working card, including its place in the sequence.
     var workStage: WorkStage? {
         if case .working(let stage) = phase { return stage }

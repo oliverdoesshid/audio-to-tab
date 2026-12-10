@@ -2,7 +2,6 @@ import Foundation
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
-import UserNotifications
 
 struct HomeView: View {
     @Environment(AppModel.self) private var model
@@ -14,14 +13,13 @@ struct HomeView: View {
     @State private var pendingDelete: SavedTabSummary?
     @State private var sideloadStatus: SideloadStatus?
     @State private var sideloadRefresh = 0
-    @State private var remindersOff = false
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 header
                 if let status = sideloadStatus {
-                    SideloadStatusCard(status: status, remindersOff: remindersOff)
+                    SideloadStatusCard(status: status)
                 }
                 recordCard
                 importCard
@@ -109,10 +107,8 @@ struct HomeView: View {
     private func refreshSideloadStatus() async {
         guard let local = SideloadStatusLoader.pending() else {
             sideloadStatus = nil
-            remindersOff = false
             return
         }
-        await refreshRemindersOff()
         sideloadRefresh &+= 1
         let generation = sideloadRefresh
         if sideloadStatus == nil {
@@ -123,14 +119,6 @@ struct HomeView: View {
         // A newer refresh owns the state; do not let an older response win.
         guard generation == sideloadRefresh else { return }
         sideloadStatus = SideloadStatus.merging(previous: sideloadStatus, refreshed: refreshed)
-    }
-
-    /// Reads the notification permission, so the card can warn when expiry
-    /// reminders cannot be delivered. Granted-but-silenced on every surface
-    /// counts as off too; not-yet-asked still gets the system prompt.
-    private func refreshRemindersOff() async {
-        let settings = await UNUserNotificationCenter.current().notificationSettings()
-        remindersOff = ReminderPermission.isOff(settings)
     }
 
     private var recordCard: some View {

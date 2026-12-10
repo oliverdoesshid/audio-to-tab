@@ -2,12 +2,12 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// Home's backup card. One file holds every saved tab and its audio, so a
-/// reinstall or a switch between installers does not lose the library.
+/// Home's backup card and the export button shared with the sideload notice.
+/// One file holds every saved tab and its audio, so a reinstall or a switch
+/// between installers does not lose the library.
 struct BackupCard: View {
     @Environment(AppModel.self) private var model
     @State private var isImporting = false
-    @State private var share: BackupShareItem?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -22,16 +22,8 @@ struct BackupCard: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack(spacing: 10) {
-                Button {
-                    Task {
-                        if let url = await model.exportBackup() {
-                            share = BackupShareItem(url: url)
-                        }
-                    }
-                } label: {
-                    Label("Export", systemImage: "square.and.arrow.up")
-                }
-                .buttonStyle(.bordered)
+                BackupExportButton(title: "Export")
+                    .buttonStyle(.bordered)
 
                 Button {
                     isImporting = true
@@ -41,7 +33,7 @@ struct BackupCard: View {
                 .buttonStyle(.bordered)
             }
             .font(.subheadline.weight(.semibold))
-            .disabled(model.isWorking || model.recorder.isRecording || model.isBackingUp)
+            .disabled(!model.canUseBackup)
 
             if model.isBackingUp {
                 ProgressView()
@@ -66,9 +58,6 @@ struct BackupCard: View {
                 model.reportError(error.localizedDescription)
             }
         }
-        .sheet(item: $share) { share in
-            BackupShareSheet(url: share.url)
-        }
         .alert(
             "Backup",
             isPresented: Binding(
@@ -83,8 +72,34 @@ struct BackupCard: View {
     }
 }
 
-/// Shared with the sideload notice, so the refresh flow can offer the same
-/// export before opening SideStore.
+/// The export button and its share sheet, used by the backup card and by the
+/// sideload notice before a refresh.
+struct BackupExportButton: View {
+    let title: String
+    var hint: String = ""
+
+    @Environment(AppModel.self) private var model
+    @State private var share: BackupShareItem?
+
+    var body: some View {
+        Button {
+            Task {
+                if let url = await model.exportBackup() {
+                    share = BackupShareItem(url: url)
+                }
+            }
+        } label: {
+            Label(title, systemImage: "square.and.arrow.up")
+                .font(.subheadline.weight(.semibold))
+        }
+        .disabled(!model.canUseBackup)
+        .accessibilityHint(hint)
+        .sheet(item: $share) { share in
+            BackupShareSheet(url: share.url)
+        }
+    }
+}
+
 struct BackupShareItem: Identifiable {
     let id = UUID()
     let url: URL

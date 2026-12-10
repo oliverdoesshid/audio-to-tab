@@ -2056,8 +2056,11 @@ if (readFileSync('Config/AudioToTab-Info.plist', 'utf8').includes('SideloadAppca
 if ((projectYml.match(/SideloadAppcastURL/g) || []).length !== 1) {
   fail('project.yml must set SideloadAppcastURL on the sideload target only');
 }
-if (!readFileSync('AudioToTab/Views/SideloadStatusCard.swift', 'utf8').includes('Open SideStore')) {
+if (!readFileSync('AudioToTab/Views/SideloadStatusCard.swift', 'utf8').includes('sideStoreAction')) {
   fail('the sideload card has no SideStore action');
+}
+if (!readFileSync('AudioToTab/App/SideloadStatus.swift', 'utf8').includes('Open SideStore')) {
+  fail('the sideload action has no SideStore fallback');
 }
 if (!readFileSync('AudioToTab/Library/TabBackup.swift', 'utf8').includes('A2TBK001')) {
   fail('the tab backup archive lost its magic');

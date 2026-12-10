@@ -1,10 +1,17 @@
 import Foundation
 
+/// The install file must be an HTTPS IPA, the rule the source generator
+/// enforces too. A bad link is dropped, so the card can fall back to SideStore
+/// instead of hiding the build.
+private func isInstallFileURL(_ url: URL) -> Bool {
+    url.scheme == "https" && url.path.lowercased().hasSuffix(".ipa")
+}
+
 /// One published build from the SideStore source.
 struct AppcastBuild: Equatable {
     let version: String
     let build: Int
-    /// The install file for a one-tap SideStore install. Nil when the source
+    /// The install file for the one-tap SideStore link. Nil when the source
     /// omits it or points somewhere unexpected; the card then opens SideStore
     /// instead of linking straight to the file.
     let downloadURL: URL?
@@ -12,8 +19,6 @@ struct AppcastBuild: Equatable {
 
 enum AppcastBuildError: Error {
     case malformed
-    case noVersions
-    case bundleMismatch
 }
 
 enum AppcastBuildParser {
@@ -32,10 +37,10 @@ enum AppcastBuildParser {
             throw AppcastBuildError.malformed
         }
         guard let app = source.apps.first, let version = app.versions.first else {
-            throw AppcastBuildError.noVersions
+            throw AppcastBuildError.malformed
         }
         if let expected = bundleIdentifier, app.bundleIdentifier != expected {
-            throw AppcastBuildError.bundleMismatch
+            throw AppcastBuildError.malformed
         }
         guard let build = Int(version.buildVersion), build > 0 else {
             throw AppcastBuildError.malformed
@@ -47,15 +52,8 @@ enum AppcastBuildParser {
         )
     }
 
-    /// The install file must be an HTTPS IPA, the same rule the source
-    /// generator enforces. Anything else is dropped instead of rejected, so
-    /// a bad link degrades to opening SideStore rather than hiding the build.
     private static func installURL(_ raw: String?) -> URL? {
-        guard let raw,
-              let url = URL(string: raw),
-              url.scheme == "https",
-              url.path.lowercased().hasSuffix(".ipa")
-        else { return nil }
+        guard let raw, let url = URL(string: raw), isInstallFileURL(url) else { return nil }
         return url
     }
 
@@ -106,7 +104,8 @@ struct SideloadStatus: Equatable {
     enum Update: Equatable {
         /// The installed facts are shown; the source has not answered yet.
         case checking
-        case available(AppcastBuild)
+        /// A newer build is published; `latest` names it.
+        case available
         case current
         case unknown
     }
@@ -125,14 +124,18 @@ struct SideloadStatus: Equatable {
     let installedBuild: Int
     let update: Update
     /// The newest published build the source named, when the fetch worked.
-    /// Carries the install file for the one-tap refresh, even when the
-    /// installed build is already current. Display state comes from update;
-    /// latest only feeds the refresh link.
+    /// Carries the build text and the install file, even when the installed
+    /// build is already current; `update` says whether it is newer.
     let latest: AppcastBuild?
     let signature: Signature
 
     var installedLabel: String {
         "\(installedVersion) (\(installedBuild))"
+    }
+
+    /// "1 day" reads better than "1 days" in the card and the notice title.
+    static func dayText(_ days: Int) -> String {
+        days == 1 ? "1 day" : "\(days) days"
     }
 
     var isUpdateAvailable: Bool {
@@ -164,6 +167,25 @@ struct SideloadStatus: Equatable {
         return SideStoreLinks.installApp(downloadURL: download)
     }
 
+    /// The SideStore button the card shows while something needs attention.
+    /// The source's install file gives the one-tap link; without one the
+    /// button only opens SideStore.
+    var sideStoreAction: SideStoreAction? {
+        guard needsAttention else { return nil }
+        guard let refresh = refreshURL else {
+            return SideStoreAction(
+                url: SideStoreLinks.openApp,
+                title: "Open SideStore",
+                hint: "Opens SideStore to refresh the app or install the update"
+            )
+        }
+        return SideStoreAction(
+            url: refresh,
+            title: isUpdateAvailable ? "Update in SideStore" : "Refresh in SideStore",
+            hint: "Opens SideStore's install prompt for the published build"
+        )
+    }
+
     static func daysLeft(until date: Date, now: Date) -> Int {
         let seconds = date.timeIntervalSince(now)
         guard seconds > 0 else { return 0 }
@@ -179,11 +201,9 @@ struct SideloadStatus: Equatable {
     ) -> SideloadStatus {
         let update: Update
         if let latest {
-            update = latest.build > installedBuild
-                ? Update.available(latest)
-                : Update.current
+            update = latest.build > installedBuild ? .available : .current
         } else {
-            update = Update.unknown
+            update = .unknown
         }
 
         return SideloadStatus(
@@ -238,6 +258,14 @@ struct SideloadStatus: Equatable {
     }
 }
 
+/// The SideStore button for the Home card, with its label and hint, so the
+/// update, refresh and fallback paths stay testable without a view.
+struct SideStoreAction: Equatable {
+    let url: URL
+    let title: String
+    let hint: String
+}
+
 /// A local notice before the embedded SideStore profile expires. The Home card
 /// still shows the current day count; these reminders only add system notices.
 struct SignatureReminder: Equatable {
@@ -246,7 +274,6 @@ struct SignatureReminder: Equatable {
     static let identifiers = [twoDayID, oneDayID]
 
     let id: String
-    let daysBefore: Int
     let fireDate: Date
     let title: String
     let body: String
@@ -265,18 +292,17 @@ struct SignatureReminder: Equatable {
     ) -> [SignatureReminder] {
         var reminders: [SignatureReminder] = []
         let startOfExpiryDay = calendar.startOfDay(for: expiresAt)
+        let expiryLabel = expiryText(expiresAt)
         for (daysBefore, id) in [(2, twoDayID), (1, oneDayID)] {
             guard let day = calendar.date(byAdding: .day, value: -daysBefore, to: startOfExpiryDay),
                   let fireDate = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: day),
                   fireDate > now
             else { continue }
-            let dayText = daysBefore == 1 ? "1 day" : "\(daysBefore) days"
             reminders.append(SignatureReminder(
                 id: id,
-                daysBefore: daysBefore,
                 fireDate: fireDate,
-                title: "SideStore signature ends in \(dayText)",
-                body: "The SideStore signature ends \(expiryText(expiresAt)). Open SideStore and refresh Audio to Tab before the app stops opening."
+                title: "SideStore signature ends in \(SideloadStatus.dayText(daysBefore))",
+                body: "The SideStore signature ends \(expiryLabel). Open SideStore and refresh Audio to Tab before the app stops opening."
             ))
         }
         return reminders
@@ -301,13 +327,15 @@ struct SignatureReminder: Equatable {
 /// SideStore URL schemes (docs.sidestore.io/docs/advanced/url-schema). Kept
 /// pure so the link the warning opens is covered by the offline tests.
 enum SideStoreLinks {
-    /// One-tap install of a published IPA. SideStore downloads the file,
+    /// Opens SideStore with no install action, for when the source names no
+    /// usable install file. The literal cannot fail.
+    static let openApp = URL(string: "sidestore://")!
+
+    /// Install link for a published IPA. SideStore downloads the file,
     /// re-signs it with the phone's Apple ID and installs over the same
     /// bundle ID, so the library in Application Support survives.
     static func installApp(downloadURL: URL) -> URL? {
-        guard downloadURL.scheme == "https",
-              downloadURL.path.lowercased().hasSuffix(".ipa")
-        else { return nil }
+        guard isInstallFileURL(downloadURL) else { return nil }
         var parts = URLComponents()
         parts.scheme = "sidestore"
         parts.host = "install"
