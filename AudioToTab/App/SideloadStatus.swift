@@ -4,6 +4,10 @@ import Foundation
 struct AppcastBuild: Equatable {
     let version: String
     let build: Int
+    /// The install file for a one-tap SideStore install. Nil when the source
+    /// omits it or points somewhere unexpected; the card then opens SideStore
+    /// instead of linking straight to the file.
+    let downloadURL: URL?
 }
 
 enum AppcastBuildError: Error {
@@ -38,8 +42,21 @@ enum AppcastBuildParser {
         }
         return AppcastBuild(
             version: version.version,
-            build: build
+            build: build,
+            downloadURL: installURL(version.downloadURL)
         )
+    }
+
+    /// The install file must be an HTTPS IPA, the same rule the source
+    /// generator enforces. Anything else is dropped instead of rejected, so
+    /// a bad link degrades to opening SideStore rather than hiding the build.
+    private static func installURL(_ raw: String?) -> URL? {
+        guard let raw,
+              let url = URL(string: raw),
+              url.scheme == "https",
+              url.path.lowercased().hasSuffix(".ipa")
+        else { return nil }
+        return url
     }
 
     private struct Source: Decodable {
@@ -54,6 +71,7 @@ enum AppcastBuildParser {
     private struct Version: Decodable {
         let version: String
         let buildVersion: String
+        let downloadURL: String?
     }
 }
 
@@ -107,6 +125,10 @@ struct SideloadStatus: Equatable {
     let installedBuild: Int
     let update: Update
     let signature: Signature
+    /// The newest published build the source named, when the fetch worked.
+    /// Carries the install file for the one-tap refresh, even when the
+    /// installed build is already current.
+    let latest: AppcastBuild?
 
     var installedLabel: String {
         "\(installedVersion) (\(installedBuild))"
@@ -130,6 +152,15 @@ struct SideloadStatus: Equatable {
 
     var needsAttention: Bool {
         isUpdateAvailable || isExpiryWarning
+    }
+
+    /// One-tap SideStore install link for the newest published build, when the
+    /// notice needs attention and the source named an install file.
+    /// Reinstalling the newest build refreshes the signature when it is
+    /// current and installs the update when it is newer.
+    var refreshURL: URL? {
+        guard needsAttention, let download = latest?.downloadURL else { return nil }
+        return SideStoreLinks.installApp(downloadURL: download)
     }
 
     static func daysLeft(until date: Date, now: Date) -> Int {
@@ -158,6 +189,7 @@ struct SideloadStatus: Equatable {
             installedVersion: installedVersion,
             installedBuild: installedBuild,
             update: update,
+            latest: latest,
             signature: signature(expiresAt: expiresAt, now: now)
         )
     }
@@ -173,6 +205,7 @@ struct SideloadStatus: Equatable {
                 installedVersion: refreshed.installedVersion,
                 installedBuild: refreshed.installedBuild,
                 update: previous.update,
+                latest: previous.latest,
                 signature: refreshed.signature
             )
         case .checking, .unknown:
@@ -191,6 +224,7 @@ struct SideloadStatus: Equatable {
             installedVersion: installedVersion,
             installedBuild: installedBuild,
             update: Update.checking,
+            latest: nil,
             signature: signature(expiresAt: expiresAt, now: now)
         )
     }
@@ -260,6 +294,24 @@ struct SignatureReminder: Equatable {
         formatter.dateStyle = .medium
         formatter.timeStyle = .short
         return formatter.string(from: date)
+    }
+}
+
+/// SideStore URL schemes (docs.sidestore.io/docs/advanced/url-schema). Kept
+/// pure so the link the warning opens is covered by the offline tests.
+enum SideStoreLinks {
+    /// One-tap install of a published IPA. SideStore downloads the file,
+    /// re-signs it with the phone's Apple ID and installs over the same
+    /// bundle ID, so the library in Application Support survives.
+    static func installApp(downloadURL: URL) -> URL? {
+        guard downloadURL.scheme == "https",
+              downloadURL.path.lowercased().hasSuffix(".ipa")
+        else { return nil }
+        var parts = URLComponents()
+        parts.scheme = "sidestore"
+        parts.host = "install"
+        parts.queryItems = [URLQueryItem(name: "url", value: downloadURL.absoluteString)]
+        return parts.url
     }
 }
 

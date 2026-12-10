@@ -47,17 +47,27 @@ struct SideloadStatusCard: View {
                     .disabled(model.isWorking || model.recorder.isRecording || model.isBackingUp)
                     .accessibilityHint("Exports every saved tab and its audio, so a refresh cannot lose the library")
 
-                    Button {
-                        if let url = URL(string: "sidestore://") {
-                            openURL(url)
+                    if let refresh = status.refreshURL {
+                        Button {
+                            openURL(refresh)
+                        } label: {
+                            Label(sideStoreActionTitle, systemImage: "arrow.triangle.2.circlepath")
+                                .font(.subheadline.weight(.semibold))
                         }
-                    } label: {
-                        Label("Open SideStore", systemImage: "arrow.triangle.2.circlepath")
-                            .font(.subheadline.weight(.semibold))
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .accessibilityHint("Opens SideStore and starts the install in one tap")
+                    } else if let url = URL(string: "sidestore://") {
+                        Button {
+                            openURL(url)
+                        } label: {
+                            Label("Open SideStore", systemImage: "arrow.triangle.2.circlepath")
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .accessibilityHint("Opens SideStore to refresh the app or install the update")
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .accessibilityHint("Opens SideStore to refresh the app or install the update")
                 }
             }
         }
@@ -180,6 +190,15 @@ struct SideloadStatusCard: View {
                 .foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    /// "Update" when a newer build waits, "Refresh" when the installed build
+    /// is current but the signature needs renewing.
+    private var sideStoreActionTitle: String {
+        if case .available = status.update {
+            return "Update in SideStore"
+        }
+        return "Refresh in SideStore"
     }
 
     private func dayCount(_ days: Int) -> String {

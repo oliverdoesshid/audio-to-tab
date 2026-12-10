@@ -158,6 +158,7 @@ struct SideloadStatusTests {
 
         try testEmbeddedProfile(now: now)
         try testSignatureReminders(now: now)
+        try testRefreshLink(now: now)
         try await testAppcastFetch(now: now)
         try testSideloadOnlyGate(now: now)
     }
@@ -300,6 +301,80 @@ struct SideloadStatusTests {
         try expect(expired.isEmpty, "an expired signature must not schedule reminders")
         try expect(Set(SignatureReminder.identifiers).count == 2,
                    "the two reminder identifiers must be distinct")
+    }
+
+    /// The one-tap refresh link and its gating, all without the network.
+    private static func testRefreshLink(now: Date) throws {
+        let good = Data("{\"apps\":[{\"bundleIdentifier\":\"com.oliverdoesshid.audiototab.sideload\",\"versions\":[{\"version\":\"1.0\",\"buildVersion\":\"23\",\"downloadURL\":\"https://example.com/AudioToTabSideload-23.ipa\"}]}]}".utf8)
+        let latest = try AppcastBuildParser.latest(from: good)
+        let file = try require(latest.downloadURL, "a valid install file must be carried through")
+        try expect(file.absoluteString == "https://example.com/AudioToTabSideload-23.ipa",
+                   "the install file must be unchanged")
+
+        let missing = Data("{\"apps\":[{\"bundleIdentifier\":\"com.example\",\"versions\":[{\"version\":\"1.0\",\"buildVersion\":\"23\"}]}]}".utf8)
+        let noFile = try AppcastBuildParser.latest(from: missing)
+        try expect(noFile.downloadURL == nil, "a source without an install file must still parse")
+
+        let plain = Data("{\"apps\":[{\"bundleIdentifier\":\"com.example\",\"versions\":[{\"version\":\"1.0\",\"buildVersion\":\"23\",\"downloadURL\":\"http://example.com/AudioToTabSideload-23.ipa\"}]}]}".utf8)
+        let insecure = try AppcastBuildParser.latest(from: plain)
+        try expect(insecure.downloadURL == nil, "a plain-HTTP install file must be dropped")
+
+        let zip = Data("{\"apps\":[{\"bundleIdentifier\":\"com.example\",\"versions\":[{\"version\":\"1.0\",\"buildVersion\":\"23\",\"downloadURL\":\"https://example.com/AudioToTabSideload-23.zip\"}]}]}".utf8)
+        let notIpa = try AppcastBuildParser.latest(from: zip)
+        try expect(notIpa.downloadURL == nil, "a non-IPA install file must be dropped")
+
+        let link = try require(SideStoreLinks.installApp(downloadURL: file),
+                              "the install link must build")
+        try expect(link.scheme == "sidestore", "the install link must target SideStore")
+        let roundTrip = URLComponents(url: link, resolvingAgainstBaseURL: false)?
+            .queryItems?.first(where: { $0.name == "url" })?.value
+        try expect(roundTrip == file.absoluteString,
+                   "the install link must carry the exact install file")
+
+        let direct = try require(URL(string: "http://example.com/app.ipa"), "test setup")
+        try expect(SideStoreLinks.installApp(downloadURL: direct) == nil,
+                   "the link builder must refuse plain HTTP too")
+
+        // An available update names its install file; a current build does too,
+        // so the signature warning can refresh in one tap.
+        let update = SideloadStatus.evaluate(
+            installedVersion: "1.0",
+            installedBuild: 9,
+            latest: latest,
+            expiresAt: now.addingTimeInterval(7 * 86_400),
+            now: now
+        )
+        try expect(update.refreshURL != nil, "an available update must offer the one-tap refresh")
+        let current = SideloadStatus.evaluate(
+            installedVersion: "1.0",
+            installedBuild: 23,
+            latest: latest,
+            expiresAt: now.addingTimeInterval(86_400),
+            now: now
+        )
+        if case .current = current.update {} else {
+            throw TestFailure("an equal build must read as current")
+        }
+        try expect(current.refreshURL != nil,
+                   "a current build with a warning must offer the one-tap refresh")
+
+        // No install file, or nothing to warn about, means the plain SideStore link.
+        let offline = SideloadStatus.evaluate(
+            installedVersion: "1.0",
+            installedBuild: 9,
+            latest: nil,
+            expiresAt: now.addingTimeInterval(86_400),
+            now: now
+        )
+        try expect(offline.refreshURL == nil, "a failed fetch must fall back to opening SideStore")
+        let quiet = SideloadStatus.evaluate(
+            installedVersion: "1.0",
+            installedBuild: 23,
+            latest: latest,
+            expiresAt: now.addingTimeInterval(7 * 86_400),
+            now: now
+        )
+        try expect(quiet.refreshURL == nil, "a card with nothing to warn about must not link anywhere")
     }
 
     /// Exercises the real URLSession loader with a URLProtocol stub, so no
