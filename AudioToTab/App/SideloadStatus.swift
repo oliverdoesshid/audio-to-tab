@@ -124,11 +124,11 @@ struct SideloadStatus: Equatable {
     let installedVersion: String
     let installedBuild: Int
     let update: Update
-    let signature: Signature
     /// The newest published build the source named, when the fetch worked.
     /// Carries the install file for the one-tap refresh, even when the
     /// installed build is already current.
     let latest: AppcastBuild?
+    let signature: Signature
 
     var installedLabel: String {
         "\(installedVersion) (\(installedBuild))"
