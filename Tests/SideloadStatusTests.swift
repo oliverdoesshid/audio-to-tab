@@ -266,14 +266,15 @@ struct SideloadStatusTests {
         let session = URLSession(configuration: configuration)
         defer {
             StubURLProtocol.handler = nil
+            StubURLProtocol.requests = []
             session.invalidateAndCancel()
         }
 
-        StubURLProtocol.handler = { _ in (200, appcast) }
-        let success = try require(
-            await SideloadStatusLoader.load(bundle: bundle, session: session, now: now),
-            "a 200 response must produce a status"
-        )
+        let success = try await fetchStatus(
+            bundle: bundle,
+            session: session,
+            now: now
+        ) { _ in (200, appcast) }
         try expect(success.isUpdateAvailable, "a 200 response must expose the newer build")
         if case .available(let latest) = success.update {
             try expect(latest.build == 23, "the fetched build must be carried through")
@@ -281,25 +282,48 @@ struct SideloadStatusTests {
             throw TestFailure("a 200 response must read as an available update")
         }
 
-        StubURLProtocol.handler = { _ in (500, Data()) }
-        let bad = try require(
-            await SideloadStatusLoader.load(bundle: bundle, session: session, now: now),
-            "a bad status must still produce a local status"
-        )
+        let bad = try await fetchStatus(
+            bundle: bundle,
+            session: session,
+            now: now
+        ) { _ in (500, Data()) }
         if case .unknown = bad.update {} else {
             throw TestFailure("a 500 response must read as unknown")
         }
         try expect(!bad.isUpdateAvailable, "a 500 response must not report an update")
 
-        StubURLProtocol.handler = { _ in throw URLError(.timedOut) }
-        let timeout = try require(
-            await SideloadStatusLoader.load(bundle: bundle, session: session, now: now),
-            "a timeout must still produce a local status"
-        )
+        // A timed-out request reaches the loader's catch path immediately; a real
+        // 15-second timeout would only slow the test down.
+        let timeout = try await fetchStatus(
+            bundle: bundle,
+            session: session,
+            now: now
+        ) { _ in throw URLError(.timedOut) }
         if case .unknown = timeout.update {} else {
             throw TestFailure("a timeout must read as unknown")
         }
         try expect(!timeout.isUpdateAvailable, "a timeout must not report an update")
+    }
+
+    private static func fetchStatus(
+        bundle: Bundle,
+        session: URLSession,
+        now: Date,
+        handler: @escaping (URLRequest) throws -> (Int, Data)
+    ) async throws -> SideloadStatus {
+        StubURLProtocol.requests = []
+        StubURLProtocol.handler = handler
+        let status = try require(
+            await SideloadStatusLoader.load(bundle: bundle, session: session, now: now),
+            "the loader must return a local status"
+        )
+        try expect(StubURLProtocol.requests.count == 1, "each fetch must make one request")
+        try expect(
+            StubURLProtocol.requests.first?.url?.absoluteString == "https://example.com/appcast.json",
+            "each fetch must request the appcast URL"
+        )
+        StubURLProtocol.requests = []
+        return status
     }
 
     /// The notice must appear only for the sideload bundle, which is the only
@@ -395,11 +419,13 @@ struct SideloadStatusTests {
 
 private final class StubURLProtocol: URLProtocol {
     static var handler: ((URLRequest) throws -> (Int, Data))?
+    static var requests: [URLRequest] = []
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
+        Self.requests.append(request)
         guard let handler = Self.handler else {
             client?.urlProtocol(self, didFailWithError: URLError(.unknown))
             return
