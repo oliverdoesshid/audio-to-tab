@@ -217,9 +217,11 @@ struct SignatureReminder: Equatable {
     let body: String
 
     /// Fires at 9 a.m. local on each warning day, so the notice arrives when
-    /// it can be acted on instead of in the middle of the night. A 9 a.m.
-    /// that is already past is skipped, so opening the app late still
-    /// schedules the remaining warning. The body names the exact expiry,
+    /// it can be acted on instead of in the middle of the night. The warning
+    /// day is a calendar day, not 86,400 seconds, so a daylight-saving shift
+    /// cannot move it. A 9 a.m. that is already past is skipped, so opening
+    /// the app late still schedules the remaining warning; the Home card
+    /// keeps counting down either way. The body names the exact expiry,
     /// since a day count alone never says which hour is the last one.
     static func reminders(
         expiresAt: Date,
@@ -227,9 +229,10 @@ struct SignatureReminder: Equatable {
         calendar: Calendar = .current
     ) -> [SignatureReminder] {
         var reminders: [SignatureReminder] = []
+        let startOfExpiryDay = calendar.startOfDay(for: expiresAt)
         for (daysBefore, id) in [(2, twoDayID), (1, oneDayID)] {
-            let day = expiresAt.addingTimeInterval(-Double(daysBefore) * 86_400)
-            guard let fireDate = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: day),
+            guard let day = calendar.date(byAdding: .day, value: -daysBefore, to: startOfExpiryDay),
+                  let fireDate = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: day),
                   fireDate > now
             else { continue }
             let dayText = daysBefore == 1 ? "1 day" : "\(daysBefore) days"

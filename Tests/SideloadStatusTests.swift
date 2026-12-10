@@ -199,21 +199,21 @@ struct SideloadStatusTests {
         try expect(reminders[0].id == SignatureReminder.twoDayID,
                    "the first reminder must be the two-day one")
         try expect(reminders[0].daysBefore == 2, "the first reminder must be two days before expiry")
-        let twoDayNine = try require(
-            utc.date(bySettingHour: 9, minute: 0, second: 0, of: expiry.addingTimeInterval(-2 * 86_400)),
-            "9 a.m. must resolve"
-        )
-        try expect(reminders[0].fireDate == twoDayNine,
+        // Jan 20 09:00 UTC and Jan 21 09:00 UTC, written out so the test does
+        // not rebuild its expectation with the same calendar call.
+        try expect(reminders[0].fireDate == Date(timeIntervalSince1970: 1_800_435_600),
                    "the two-day reminder must fire at 9 a.m. local")
+        let twoParts = utc.dateComponents([.hour, .minute], from: reminders[0].fireDate)
+        try expect(twoParts.hour == 9 && twoParts.minute == 0,
+                   "the two-day fire time must read as 9 a.m.")
         try expect(reminders[1].id == SignatureReminder.oneDayID,
                    "the second reminder must be the one-day one")
         try expect(reminders[1].daysBefore == 1, "the second reminder must be one day before expiry")
-        let oneDayNine = try require(
-            utc.date(bySettingHour: 9, minute: 0, second: 0, of: expiry.addingTimeInterval(-86_400)),
-            "9 a.m. must resolve"
-        )
-        try expect(reminders[1].fireDate == oneDayNine,
+        try expect(reminders[1].fireDate == Date(timeIntervalSince1970: 1_800_522_000),
                    "the one-day reminder must fire at 9 a.m. local")
+        let oneParts = utc.dateComponents([.hour, .minute], from: reminders[1].fireDate)
+        try expect(oneParts.hour == 9 && oneParts.minute == 0,
+                   "the one-day fire time must read as 9 a.m.")
         try expect(reminders[0].title.contains("2 days"), "the two-day title must name two days")
         try expect(reminders[1].title.contains("1 day"), "the one-day title must name one day")
         try expect(
@@ -245,10 +245,8 @@ struct SideloadStatusTests {
             "the remaining reminder must fire at 9 a.m. today"
         )
 
-        let nineAM = try require(
-            utc.date(bySettingHour: 9, minute: 0, second: 0, of: now),
-            "9 a.m. must resolve"
-        )
+        // Jan 15 09:00 UTC, written out for the same reason.
+        let nineAM = Date(timeIntervalSince1970: 1_800_003_600)
         let boundary = SignatureReminder.reminders(
             expiresAt: nineAM.addingTimeInterval(2 * 86_400),
             now: nineAM,
@@ -257,7 +255,43 @@ struct SideloadStatusTests {
         try expect(boundary.count == 1 && boundary[0].id == SignatureReminder.oneDayID,
                    "a 9 a.m. that is now must not be scheduled")
 
-        let expired = SignatureReminder.reminders(
+        // Jan 21 09:00 UTC, written out for the same reason.
+        let oneDayNine = Date(timeIntervalSince1970: 1_800_522_000)
+        // 9 a.m. on the one-day mark is now: the two-day 9 a.m. is past too,
+        // so nothing can be scheduled and the Home card carries the warning.
+        let oneDayBoundary = SignatureReminder.reminders(
+            expiresAt: oneDayNine.addingTimeInterval(86_400),
+            now: oneDayNine,
+            calendar: utc
+        )
+        try expect(oneDayBoundary.isEmpty,
+                   "after the last 9 a.m. no reminder can be scheduled")
+
+        // Spring forward must not move the warning to the wrong local day.
+        // In 2026 New York jumps ahead on Mar 8, so a Mar 9 midnight expiry
+        // is only 47 wall-clock hours after Mar 7 midnight. A fixed-second
+        // anchor would warn on Mar 6; calendar days warn on Mar 7 and Mar 8.
+        var newYork = Calendar(identifier: .gregorian)
+        newYork.timeZone = try require(
+            TimeZone(identifier: "America/New_York"),
+            "the daylight-saving zone must exist"
+        )
+        let nyExpiry = try require(
+            newYork.date(from: DateComponents(year: 2026, month: 3, day: 9, hour: 0, minute: 0)),
+            "the daylight-saving expiry must resolve"
+        )
+        let nyNow = try require(
+            newYork.date(from: DateComponents(year: 2026, month: 3, day: 5, hour: 12, minute: 0)),
+            "the daylight-saving now must resolve"
+        )
+        let dst = SignatureReminder.reminders(expiresAt: nyExpiry, now: nyNow, calendar: newYork)
+        try expect(dst.count == 2, "the daylight-saving week must still schedule two reminders")
+        let dstTwo = newYork.dateComponents([.month, .day, .hour], from: dst[0].fireDate)
+        try expect(dstTwo.month == 3 && dstTwo.day == 7 && dstTwo.hour == 9,
+                   "the two-day warning must land on Mar 7 at 9 a.m.")
+        let dstOne = newYork.dateComponents([.month, .day, .hour], from: dst[1].fireDate)
+        try expect(dstOne.month == 3 && dstOne.day == 8 && dstOne.hour == 9,
+                   "the one-day warning must land on Mar 8 at 9 a.m.")
             expiresAt: now.addingTimeInterval(-60),
             now: now,
             calendar: utc
