@@ -1,10 +1,13 @@
 import SwiftUI
+import UIKit
+import UserNotifications
 
 /// Home's sideload notice. It shows the installed build, a newer published
 /// build and the days left on the SideStore signature. Only the sideload
 /// bundle carries the source URL, so no other build shows this card.
 struct SideloadStatusCard: View {
     let status: SideloadStatus
+    let remindersOff: Bool
 
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
@@ -25,6 +28,7 @@ struct SideloadStatusCard: View {
 
             updateLine
             signatureLine
+            remindersBlock
 
             if status.needsAttention {
                 HStack(spacing: 8) {
@@ -112,6 +116,60 @@ struct SideloadStatusCard: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
+    }
+
+    @ViewBuilder
+    private var remindersBlock: some View {
+        if remindersOff {
+            warningLine(
+                "Expiry reminders are off. The app cannot warn you before the signature ends.",
+                icon: "bell.slash.fill"
+            )
+            Button {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    openURL(url)
+                }
+            } label: {
+                Label("Open Settings", systemImage: "gear")
+                    .font(.subheadline.weight(.semibold))
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .accessibilityHint("Opens Settings, so the expiry reminders can be turned on")
+        } else {
+            Button {
+                Task { await sendTestReminder() }
+            } label: {
+                Label("Send test reminder", systemImage: "bell.badge")
+                    .font(.subheadline.weight(.semibold))
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .accessibilityHint("Sends a test notice in a few seconds, so delivery can be checked")
+        }
+    }
+
+    /// Asks for permission when it has never been asked, then sends one test
+    /// notice a few seconds out, so delivery can be checked on this phone.
+    private func sendTestReminder() async {
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        var allowed = settings.authorizationStatus == .authorized
+        if settings.authorizationStatus == .notDetermined {
+            allowed = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
+        }
+        guard allowed else { return }
+        let content = UNMutableNotificationContent()
+        content.title = "Test reminder"
+        content.body = "If you see this, the expiry reminders can reach you."
+        content.sound = .default
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 5, repeats: false)
+        let request = UNNotificationRequest(
+            identifier: "com.oliverdoesshid.audiototab.sideload.signature.test",
+            content: content,
+            trigger: trigger
+        )
+        try? await center.add(request)
     }
 
     /// The icon carries the warning colour; the text stays primary so it keeps
