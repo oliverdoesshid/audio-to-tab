@@ -82,7 +82,7 @@ server.
   sound. If permission is off, the Home card says **Expiry reminders are off**
   and offers **Open Settings**. Off means denied, or allowed but silenced in
   every place it could show: banners, the notification centre and the lock
-  screen. No reminder can arrive while the card says that.
+  screen. No visible reminder can arrive while the card says that.
 - **Test.** **Send test reminder** sends one notice five seconds later, so
   delivery can be checked without waiting for a warning day. The button becomes
   **Open Settings** while reminders are off.
@@ -94,9 +94,9 @@ server.
 - **One tap.** **Update in SideStore** (a newer build is published) or
   **Refresh in SideStore** (the build is current, the signature needs renewing)
   opens `sidestore://install?url=…` for the IPA the source names. SideStore
-  downloads it, signs it with your Apple ID and installs it over the same bundle
-  ID, so the library stays. If the source names no valid IPA link, the button
-  says **Open SideStore** instead and only opens SideStore.
+  downloads it, signs it with your Apple ID and installs it over the same
+  bundle ID, so the library should stay. If the source names no valid IPA
+  link, the button says **Open SideStore** instead and only opens SideStore.
 
 The test button renews nothing; it only proves that a notice can reach this
 phone.
